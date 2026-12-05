@@ -365,6 +365,13 @@
 
       <!-- Center: Interactive Map Canvas -->
       <main id="editor-pane">
+        <div id="map-scenario-bar" class="map-scenario-bar">
+          <div class="msb-left">
+            <span id="msb-badge" class="msb-badge muted">Unassigned</span>
+            <span id="msb-text" class="msb-text">Empty network (0 flow) — run User Equilibrium to assign a demand matrix</span>
+          </div>
+          <div id="msb-right" class="msb-right"></div>
+        </div>
         <div id="map-container">
           <div id="map"></div>
           <button id="btn-expand-left" class="dock-expand-tab dock-expand-left hidden"
@@ -587,10 +594,6 @@
         <label class="field ue-field-mat">
           <span>Demand Matrix</span>
           <select id="ue-matrix"></select>
-        </label>
-        <label class="field" title="Hourly capacity factor c (default 1 for FM, EM, LT, and Daily Composite)">
-          <span>Capacity Factor (c)</span>
-          <input id="ue-c-factor" type="number" step="any" min="0.001" value="1" />
         </label>
         <label class="field" title="Global Value of Time (VoT) in SEK/hour for link tolls p_a (default 120 SEK/h)">
           <span>Global VoT (SEK/h)</span>

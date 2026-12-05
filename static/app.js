@@ -994,6 +994,57 @@ function renderLegend() {
     statusHint = `<div class="legend-row" style="margin-top:4px;color:#003A70;font-size:10.5px;"><strong>${state.assignedScenario}</strong></div>`;
   }
   el.innerHTML = rowsHtml + statusHint;
+  updateMapScenarioBar();
+}
+
+function updateMapScenarioBar() {
+  const bar = document.getElementById("map-scenario-bar");
+  const badge = document.getElementById("msb-badge");
+  const txt = document.getElementById("msb-text");
+  const right = document.getElementById("msb-right");
+  if (!bar || !badge || !txt || !right) return;
+
+  const isDiff = (state.colorMode === "diff_vol" || state.colorMode === "diff_tcur") && Boolean(state.baseScenario);
+  bar.classList.toggle("is-diff", isDiff);
+
+  if (isDiff) {
+    const metricLbl = state.colorMode === "diff_vol" ? "Compare · Δ Vol" : "Compare · Δ tCur";
+    badge.textContent = metricLbl;
+    badge.className = "msb-badge diff";
+    const currName = state.assignedScenario || "Current";
+    const baseName = state.baseScenario.label;
+    txt.className = "msb-text";
+    txt.innerHTML = `${currName} <span class="msb-op">−</span> Base: ${baseName}`;
+    txt.title = `${metricLbl}: ${currName} − Base (${baseName})`;
+    right.innerHTML = state.editedSinceApply
+      ? `<span class="msb-pill warn">Edits pending UE</span><span>Green = decrease · Red = increase</span>`
+      : `<span>Green = decrease · Red = increase</span>`;
+    return;
+  }
+
+  if (!state.assignedScenario) {
+    badge.textContent = "Unassigned";
+    badge.className = "msb-badge muted";
+    txt.className = "msb-text muted";
+    txt.textContent = "Empty network (0 flow) — run User Equilibrium to assign a demand matrix";
+    txt.title = txt.textContent;
+    right.innerHTML = "";
+    return;
+  }
+
+  badge.textContent = "Assigned";
+  badge.className = "msb-badge";
+  txt.className = "msb-text";
+  txt.textContent = state.assignedScenario;
+  txt.title = `Assigned scenario: ${state.assignedScenario}`;
+  const pills = [];
+  if (state.editedSinceApply) {
+    pills.push(`<span class="msb-pill warn" title="Link tolls or parameters were edited since the last Apply to Map &amp; Exit">Edits pending UE</span>`);
+  }
+  if (state.baseScenario) {
+    pills.push(`<span class="msb-pill base" title="Saved Base Scenario (A): ${state.baseScenario.label}">Base: ${state.baseScenario.label}</span>`);
+  }
+  right.innerHTML = pills.join("");
 }
 
 function fitToNetwork() {
@@ -2225,11 +2276,6 @@ function drawElasticDemandChart(rows, periodLabel = null) {
 }
 
 function syncUeDefaultCFactor() {
-  const sel = document.getElementById("ue-matrix");
-  const cInp = document.getElementById("ue-c-factor");
-  if (!sel || !cInp) return;
-  const code = sel.value;
-  cInp.value = (code === "TotBil") ? "8" : "1";
   syncUeTruckControl();
 }
 
@@ -2376,7 +2422,7 @@ function setUeControlsRunning(running) {
   document.getElementById("btn-ue-stop").disabled = !running;
   document.getElementById("btn-ue-apply").disabled = running || !ueState.hasResult;
   document.getElementById("btn-ue-export").disabled = (ueState.rows.length === 0 && ueState.elasticRows.length === 0);
-  ["ue-matrix", "ue-c-factor", "ue-vot", "ue-max-iter", "ue-rel-tol", "ue-sigma", "ue-beta", "ue-use-turns", "ue-include-trucks", "ue-truck-pcu", "ue-elastic", "ue-theta", "ue-max-outer"].forEach(id => {
+  ["ue-matrix", "ue-vot", "ue-max-iter", "ue-rel-tol", "ue-sigma", "ue-beta", "ue-use-turns", "ue-include-trucks", "ue-truck-pcu", "ue-elastic", "ue-theta", "ue-max-outer"].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.disabled = running;
   });
@@ -2389,7 +2435,7 @@ function setUeControlsRunning(running) {
 async function runUserEquilibrium() {
   if (ueState.running) return;
   const matrixCode = document.getElementById("ue-matrix").value;
-  const cFactor = parseFloat(document.getElementById("ue-c-factor").value);
+  const cFactor = Number(state.meta?.base_c_factor || 1.0);
   const votSekPerH = parseFloat(document.getElementById("ue-vot")?.value || String(state.votSekPerHour));
   const maxIter = parseInt(document.getElementById("ue-max-iter").value, 10);
   const relTol = parseFloat(document.getElementById("ue-rel-tol").value);
@@ -2404,7 +2450,7 @@ async function runUserEquilibrium() {
   const maxOuterIter = parseInt(document.getElementById("ue-max-outer")?.value || "15", 10);
 
   if (!matrixCode || !(cFactor > 0) || !(votSekPerH > 0) || !(maxIter >= 1) || !(relTol > 0) || !(sigma > 0 && sigma < 1) || !(beta > 0 && beta < 1) || (includeTrucks && !(truckPcu > 0)) || (elasticDemand && (!(theta > 0) || !(maxOuterIter >= 1)))) {
-    return toast("Please check UE parameters (c > 0, VoT > 0, θ > 0, PCU > 0, max_iter ≥ 1, tol > 0, 0 < σ,β < 1)", true);
+    return toast("Please check UE parameters (VoT > 0, θ > 0, PCU > 0, max_iter ≥ 1, tol > 0, 0 < σ,β < 1)", true);
   }
   syncGlobalVoT(votSekPerH, "ue-vot");
 
@@ -2770,9 +2816,14 @@ function applyUeAndExit() {
   const isElastic = Boolean(res.summary?.elastic_demand);
   const scenPrefix = isElastic ? "Elastic " : "";
   const tollTag = (res.summary?.tolled_links || 0) > 0 ? `, ${res.summary.tolled_links} tolls` : "";
+  const tagParts = [];
+  if (Number(res.c_factor || 1) !== 1) tagParts.push(`c=${res.c_factor}`);
+  if (isElastic) tagParts.push(`θ=${res.summary.theta}`);
+  if ((res.summary?.tolled_links || 0) > 0) tagParts.push(`${res.summary.tolled_links} tolls`);
+  const detailTag = tagParts.length ? ` (${tagParts.join(", ")})` : "";
   const toastLabel = res.matrix_code === "DAILY_COMPOSITE"
     ? `${scenPrefix}Daily Composite (1.85·FM + 2.95·EM + 8.40·LT${tollTag})`
-    : `${scenPrefix}${res.matrix_code} (c=${res.c_factor}${isElastic ? `, θ=${res.summary.theta}` : ""}${tollTag})`;
+    : `${scenPrefix}${res.matrix_code}${detailTag}`;
   state.assignedScenario = toastLabel;
   let totalDemand = null;
   if (isElastic && res.summary?.final_demand != null) totalDemand = Number(res.summary.final_demand);

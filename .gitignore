@@ -8,6 +8,7 @@ output2026/
 # Environment / local secrets
 .env
 .env.*
+!.env.example
 
 # Python & OS clutter
 __pycache__/

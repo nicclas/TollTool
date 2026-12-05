@@ -13,7 +13,7 @@ Environment variables (optional):
 - `MAPNET_HOST` — bind address (default: `127.0.0.1`)
 - `MAPNET_PORT` — port (default: `5050`)
 - `MAPNET_DEBUG` — `1` or `0` (default: `1`)
-- `CARTO_API_KEY` — optional Carto raster basemap API key (leave unset to use public Carto basemap tiles without a key, or set via environment variable)
+- `CARTO_API_KEY` — Carto raster basemap API key (read from environment variable or gitignored `.env` file; see `.env.example`)
 
 ---
 

@@ -464,6 +464,99 @@ html, body {
   border: 1px solid var(--border);
 }
 
+.map-scenario-bar {
+  background: linear-gradient(180deg, #F4F6F9 0%, #E7ECF2 100%);
+  border-bottom: 1px solid var(--border);
+  padding: 4px 8px;
+  min-height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  font-size: 11.5px;
+  user-select: none;
+}
+.map-scenario-bar.is-diff {
+  background: linear-gradient(180deg, #EEF6FF 0%, #DFEEFF 100%);
+  border-bottom-color: #93C5FD;
+}
+.msb-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.msb-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+.msb-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 3px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  flex-shrink: 0;
+  background: var(--ptv-navy);
+  color: #ffffff;
+}
+.msb-badge.muted {
+  background: #E2E8F0;
+  color: #475569;
+}
+.msb-badge.diff {
+  background: #0369A1;
+  color: #ffffff;
+}
+.msb-text {
+  color: var(--text-strong);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.msb-text.muted {
+  color: var(--muted);
+  font-weight: 400;
+}
+.msb-op {
+  color: #0369A1;
+  font-weight: 700;
+  padding: 0 3px;
+}
+.msb-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: #E5F1FB;
+  color: var(--ptv-navy);
+  border: 1px solid #BFDBFE;
+}
+.msb-pill.warn {
+  background: #FEF3C7;
+  color: #92400E;
+  border-color: #F59E0B;
+}
+.msb-pill.base {
+  background: #DCFCE7;
+  color: #166534;
+  border-color: #86EFAC;
+}
+
 .editor-tabs {
   background: #E9EEF4;
   border-bottom: 1px solid var(--border);
@@ -794,7 +887,7 @@ input:focus, select:focus { outline: none; border-color: var(--ptv-blue); box-sh
   background: var(--toolbar-bg);
   border-bottom: 1px solid var(--border-light);
   display: grid;
-  grid-template-columns: 2.2fr 0.9fr 0.95fr 0.85fr 0.95fr 0.8fr 0.8fr;
+  grid-template-columns: 2.4fr 1fr 0.9fr 1fr 0.85fr 0.85fr;
   gap: 8px;
   align-items: end;
 }

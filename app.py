@@ -28,6 +28,25 @@ from pyproj import CRS, Transformer
 import ue_solver
 
 BASE_DIR = Path(__file__).resolve().parent
+
+
+def _load_dotenv(path: Path) -> None:
+    """Load KEY=VALUE pairs from a local .env file without overriding existing env vars."""
+    if not path.is_file():
+        return
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, val = line.split("=", 1)
+        key = key.strip()
+        val = val.strip().strip('"').strip("'")
+        if key:
+            os.environ.setdefault(key, val)
+
+
+_load_dotenv(BASE_DIR / ".env")
+
 DATA_DIR = Path(os.environ.get("MAPNET_DATA_DIR", BASE_DIR / "output"))
 BACKUP_DIR = DATA_DIR / "_backups"
 CARTO_API_KEY = os.environ.get("CARTO_API_KEY", "")
