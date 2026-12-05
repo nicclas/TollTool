@@ -155,4 +155,12 @@ For Ubuntu + Gunicorn + Nginx deployment instructions (including live SSE/NDJSON
 ├── README.md                     # Project overview & mathematical documentation
 └── README_WEBAPP.md              # Ubuntu / Gunicorn / Nginx deployment guide
 ```
-*(Local data folders `output/` and `output2026/` are gitignored.)*
+*(Local data folders `output/`, `output2026/`, and `.env` are gitignored.)*
+
+---
+
+## Author & Contact
+
+**Clas Rydergren** — Linköping University  
+- Email: [clas.rydergren@liu.se](mailto:clas.rydergren@liu.se)  
+- Homepage / CV: [https://www.itn.liu.se/~clary35/](https://www.itn.liu.se/~clary35/)
