@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TollTool</title>
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+
+<body>
+  <div id="visum-shell">
+    <!-- 1. Top Window / Menu Bar (PTV Visum desktop chrome) -->
+    <header id="menubar">
+      <div class="brand">
+        <span class="ptv-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18">
+            <rect x="1" y="1" width="22" height="22" rx="3" fill="#003A70" />
+            <path d="M5 17 L10 7 L14 14 L19 6" fill="none" stroke="#00A3E0" stroke-width="2.4" stroke-linecap="round"
+              stroke-linejoin="round" />
+            <circle cx="10" cy="7" r="1.8" fill="#ffffff" />
+            <circle cx="14" cy="14" r="1.8" fill="#ffffff" />
+          </svg>
+        </span>
+        <span class="brand-title">TollTool</span>
+        <span class="brand-file"></span>
+      </div>
+
+      <nav class="menu-items" aria-label="Main menu">
+        <div class="menu-group">
+          <button class="menu-btn">File</button>
+          <div class="menu-dropdown">
+            <button data-action="restore-backups" id="menu-restore-backups">Reset Session to Baseline…</button>
+            <div class="menu-sep"></div>
+            <button data-action="fit-bounds">Reset Viewport</button>
+          </div>
+        </div>
+        <div class="menu-group">
+          <button class="menu-btn">Edit</button>
+          <div class="menu-dropdown">
+            <button data-action="open-links">Links &amp; Congestion Tolls (p_a)…</button>
+            <button data-action="open-matrices">OD &amp; Cost Matrices…</button>
+          </div>
+        </div>
+        <div class="menu-group">
+          <button class="menu-btn">View</button>
+          <div class="menu-dropdown">
+            <button data-action="fit-bounds">Show Entire Network</button>
+            <div class="menu-sep"></div>
+            <button data-action="toggle-left-dock">Toggle Network / Legend Dock</button>
+            <button data-action="toggle-right-dock">Toggle Quick View</button>
+            <div class="menu-sep"></div>
+            <button data-action="toggle-zone-labels">Toggle Zone Labels</button>
+            <button data-action="toggle-3d">Toggle 3D Tilt &amp; Buildings</button>
+          </div>
+        </div>
+        <div class="menu-group">
+          <button class="menu-btn">Network</button>
+          <div class="menu-dropdown">
+            <button data-action="open-links">Links Table &amp; Tolls (p_a)…</button>
+            <button data-action="open-ue">Compute User Equilibrium (Frank–Wolfe)…</button>
+            <div class="menu-sep"></div>
+            <button data-action="bookmark-view">Bookmark Current Map View…</button>
+            <button data-action="bookmark-selected">Bookmark Selected Object…</button>
+          </div>
+        </div>
+        <div class="menu-group">
+          <button class="menu-btn">Demand</button>
+          <div class="menu-dropdown">
+            <button data-action="open-ue">Compute User Equilibrium (Frank–Wolfe)…</button>
+            <div class="menu-sep"></div>
+            <button data-open-matrix="C">Matrix 1: Car Demand 2h (C)</button>
+            <button data-open-matrix="AdjD">Matrix 2: Adjusted Demand (AdjD)</button>
+            <button data-open-matrix="PotentialC">Matrix 6: Potential Car Demand</button>
+            <div class="menu-sep"></div>
+            <button data-action="toggle-desire">Toggle OD Desire Lines (Top 60)</button>
+          </div>
+        </div>
+        <div class="menu-group">
+          <button class="menu-btn">Matrices</button>
+          <div class="menu-dropdown">
+            <button data-open-matrix="C">1. C — Car Demand 2h</button>
+            <button data-open-matrix="AdjD">2. AdjD — Adjusted Demand</button>
+            <button data-open-matrix="PuTtimes">3. PuTtimes — Alt-Mode Generalized Cost</button>
+            <button data-open-matrix="TTC">4. TTC — Congested Car Time (tCur)</button>
+            <button data-open-matrix="TT0">5. TT0 — Free-Flow Car Time (t0)</button>
+            <button data-open-matrix="PotentialC">6. PotentialC — Potential Car Demand</button>
+          </div>
+        </div>
+        <div class="menu-group">
+          <button class="menu-btn">Graphics</button>
+          <div class="menu-dropdown">
+            <button data-set-color="vc">Color Links: V/C Ratio</button>
+            <button data-set-color="v0">Color Links: Free-Flow Speed (v0)</button>
+            <button data-set-color="cap">Color Links: Capacity (cap_prt)</button>
+            <button data-set-color="vol">Color Links: Assigned Volume</button>
+            <button data-set-color="delay">Color Links: Congestion Delay</button>
+            <button data-set-color="toll">Color Links: Link Toll (p_a SEK)</button>
+            <button data-set-color="diff_vol">Color Links: Flow Diff (Δ Vol)</button>
+            <button data-set-color="diff_tcur">Color Links: Travel Time Diff (Δ tCur)</button>
+            <button data-set-color="type">Color Links: Link Type</button>
+            <div class="menu-sep"></div>
+            <button data-set-basemap="positron">Background: CartoDB Positron</button>
+            <button data-set-basemap="positron_nolabels">Background: CartoDB Positron (No Labels)</button>
+            <button data-set-basemap="voyager">Background: CartoDB Voyager</button>
+            <button data-set-basemap="dark">Background: CartoDB Dark Matter</button>
+            <button data-set-basemap="osm">Background: OpenStreetMap</button>
+          </div>
+        </div>
+      </nav>
+
+      <div class="menubar-right">
+        <span class="status-chip" id="stats-badge">Loading…</span>
+      </div>
+    </header>
+
+    <!-- 2. Compact PTV Visum Icon & Graphic Parameters Toolbar -->
+    <div id="toolbar">
+      <div class="tb-group">
+        <button class="tb-btn" id="btn-fit-bounds" title="Show Entire Network">
+          <svg viewBox="0 0 16 16" width="14" height="14">
+            <path d="M2 5V2h3M11 2h3v3M14 11v3h-3M5 14H2v-3" fill="none" stroke="currentColor" stroke-width="1.5" />
+            <circle cx="8" cy="8" r="2" fill="none" stroke="#006BB6" stroke-width="1.4" />
+          </svg>
+          <span>Entire Net</span>
+        </button>
+        <button class="tb-btn" id="btn-toggle-3d" title="Toggle 3D tilted view with extruded buildings (OpenFreeMap)">
+          <svg viewBox="0 0 16 16" width="14" height="14">
+            <path d="M8 2L14 5.2V11L8 14L2 11V5.2Z" fill="none" stroke="currentColor" stroke-width="1.3"
+              stroke-linejoin="round" />
+            <path d="M2 5.2L8 8.4L14 5.2M8 8.4V14" fill="none" stroke="#006BB6" stroke-width="1.2" />
+          </svg>
+          <span>3D Tilt</span>
+        </button>
+        <button class="tb-btn" id="btn-open-links"
+          title="Inspect &amp; Edit Link Parameters and Congestion Tolls (p_a)">
+          <svg viewBox="0 0 16 16" width="14" height="14">
+            <path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+            <circle cx="5" cy="4" r="1.4" fill="#006BB6" />
+            <circle cx="11" cy="8" r="1.4" fill="#d97706" />
+            <circle cx="7" cy="12" r="1.4" fill="#006BB6" />
+          </svg>
+          <span>Links</span>
+          <span class="tab-badge hidden" id="tab-links-badge"></span>
+        </button>
+        <button class="tb-btn" id="btn-open-matrices" title="Open OD &amp; Generalized Cost Matrices">
+          <svg viewBox="0 0 16 16" width="14" height="14">
+            <rect x="1.5" y="2" width="13" height="12" rx="1" fill="none" stroke="currentColor" stroke-width="1.3" />
+            <path d="M1.5 6h13M1.5 10h13M6 2v12M10.5 2v12" stroke="currentColor" stroke-width="1" />
+          </svg>
+          <span>Matrices</span>
+        </button>
+        <button class="tb-btn" id="btn-open-ue" title="Compute Wardrop User Equilibrium (Frank–Wolfe + Armijo)">
+          <svg viewBox="0 0 16 16" width="14" height="14">
+            <path d="M2 13V2M2 13h12.5" fill="none" stroke="currentColor" stroke-width="1.3" />
+            <path d="M3 4 C6 8, 9 9.5, 14 10" fill="none" stroke="#006BB6" stroke-width="1.6" />
+            <path d="M3 12.2 C6 10.6, 9 10.2, 14 10.1" fill="none" stroke="#16a34a" stroke-width="1.4"
+              stroke-dasharray="2.2,1.5" />
+          </svg>
+          <span>User Equilibrium</span>
+        </button>
+        <button class="tb-btn" id="btn-save-base"
+          title="Save the currently assigned flows &amp; demand as the Base Scenario (A) for comparison">
+          <svg viewBox="0 0 16 16" width="14" height="14">
+            <path d="M3 2h8l2 2v10H3V2z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" />
+            <path d="M5 2v4h5V2M5 10h6" fill="none" stroke="#16a34a" stroke-width="1.3" />
+          </svg>
+          <span>Save Base</span>
+        </button>
+        <button class="tb-btn" id="btn-open-compare"
+          title="Compare Current Scenario (B) against saved Base Scenario (A)">
+          <svg viewBox="0 0 16 16" width="14" height="14">
+            <path d="M3 11L6 6l2.5 3L13 4" fill="none" stroke="#16a34a" stroke-width="1.5" stroke-linecap="round" />
+            <path d="M3 5l3 4 2.5-2L13 12" fill="none" stroke="#dc2626" stroke-width="1.4" stroke-dasharray="2,1.5" />
+          </svg>
+          <span>Compare</span>
+          <span class="tab-badge tab-badge-green hidden" id="tab-compare-badge">Base</span>
+        </button>
+        <button class="tb-btn danger-outline hidden" id="btn-restore-backups"
+          title="Discard in-browser edits &amp; UE results and reload server baseline">
+          <svg viewBox="0 0 16 16" width="14" height="14">
+            <path d="M3 7a5 5 0 1 1 1.5 3.6M3 3.5V7h3.5" fill="none" stroke="currentColor" stroke-width="1.4"
+              stroke-linecap="round" />
+          </svg>
+          <span>Reset Session</span>
+        </button>
+      </div>
+
+      <div class="tb-sep"></div>
+
+      <!-- Inline Graphic Parameters Controls -->
+      <div class="tb-group">
+        <label class="tb-inline-field" title="Link Color Scheme">
+          <span>Color</span>
+          <select id="color-mode">
+            <option value="vc" selected>V/C Ratio (Vol / Cap)</option>
+            <option value="v0">Free-Flow Speed (v0 km/h)</option>
+            <option value="cap">Link Capacity (cap_prt)</option>
+            <option value="vol">Assigned Car Volume</option>
+            <option value="delay">Congestion Delay (tcur − t0)</option>
+            <option value="toll">Link Toll (p_a SEK)</option>
+            <option value="diff_vol">Flow Diff (Δ Vol: Curr − Base)</option>
+            <option value="diff_tcur">Travel Time Diff (Δ tCur)</option>
+            <option value="type">Link Type (Road Class)</option>
+          </select>
+        </label>
+        <label class="tb-inline-field" title="Link Bar Width">
+          <span>Width</span>
+          <select id="width-mode">
+            <option value="vol" selected>Assigned Volume (Bars)</option>
+            <option value="diff_vol">|Δ Volume| (Diff Bars)</option>
+            <option value="cap">Link Capacity</option>
+            <option value="uniform">Uniform</option>
+          </select>
+        </label>
+        <label class="tb-inline-field" title="Background Map">
+          <span>Map</span>
+          <select id="basemap-select">
+            <option value="positron" selected>CartoDB Positron</option>
+            <option value="positron_nolabels">CartoDB Positron (No Labels)</option>
+            <option value="dark">CartoDB Dark Matter</option>
+            <option value="dark_nolabels">CartoDB Dark Matter (No Labels)</option>
+            <option value="voyager">CartoDB Voyager</option>
+            <option value="osm">OpenStreetMap Standard</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="tb-sep"></div>
+
+      <!-- Toolbar Quick Search -->
+      <div class="tb-search-wrap">
+        <svg class="search-ico" viewBox="0 0 16 16" width="13" height="13">
+          <circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" stroke-width="1.4" />
+          <path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+        </svg>
+        <input id="search-input" type="text" placeholder="Find Zone, Node, or Link (e.g. 343)…" autocomplete="off" />
+        <div id="search-results" class="search-results hidden"></div>
+      </div>
+    </div>
+
+    <!-- 3. Main Dockable Workspace (Left Network/Legend | Center Network Editor | Right Quick View) -->
+    <div id="workspace">
+      <!-- Left Dock: Network Window + Legend Window -->
+      <aside id="sidebar-left" class="dock-col">
+        <!-- Visum "Network" Dock Window -->
+        <section class="dock-window dock-network">
+          <div class="dock-header">
+            <span class="dock-title">Network</span>
+            <span class="dock-hdr-right">
+              <span class="dock-subtitle" id="model-subtitle">Car Model (PrT)</span>
+              <button class="dock-collapse-btn" id="btn-collapse-left"
+                title="Hide Network / Legend panel">&#171;</button>
+            </span>
+          </div>
+          <div class="dock-body">
+            <div class="net-tree-header">
+              <span title="Visible">Vis</span>
+              <span>Network Object</span>
+              <span class="num">Count</span>
+            </div>
+            <div class="net-tree">
+              <label class="net-row">
+                <input type="checkbox" id="lyr-nodes" checked />
+                <span class="obj-ico ico-node"></span>
+                <span class="obj-name">Nodes</span>
+                <span class="count" id="cnt-nodes">—</span>
+              </label>
+              <label class="net-row active-row">
+                <input type="checkbox" id="lyr-links" checked />
+                <span class="obj-ico ico-link"></span>
+                <span class="obj-name">Links (Directed)</span>
+                <span class="count" id="cnt-links">—</span>
+              </label>
+              <label class="net-row sub-row">
+                <input type="checkbox" id="lyr-arrows" checked />
+                <span class="obj-ico ico-arrow"></span>
+                <span class="obj-name">Direction Arrows</span>
+                <span class="count"></span>
+              </label>
+              <label class="net-row sub-row" title="Highlight links with congestion toll p_a &gt; 0 SEK">
+                <input type="checkbox" id="lyr-tolls" checked />
+                <span class="obj-ico ico-toll"></span>
+                <span class="obj-name">Tolled Links (p<sub>a</sub> &gt; 0)</span>
+                <span class="count" id="cnt-tolls">0</span>
+              </label>
+              <label class="net-row">
+                <input type="checkbox" id="lyr-zones" checked />
+                <span class="obj-ico ico-zone"></span>
+                <span class="obj-name">Zones</span>
+                <span class="count" id="cnt-zones">—</span>
+              </label>
+              <label class="net-row sub-row hidden" id="row-zone-polygons"
+                title="Toggle GIS zone boundary polygons (available when zone_polygons.geojson is present)">
+                <input type="checkbox" id="lyr-zone-polygons" checked />
+                <span class="obj-ico ico-poly"></span>
+                <span class="obj-name">Zone Polygons</span>
+                <span class="count" id="cnt-zone-polys"></span>
+              </label>
+              <label class="net-row sub-row">
+                <input type="checkbox" id="lyr-zone-labels" />
+                <span class="obj-ico ico-label"></span>
+                <span class="obj-name">Zone Labels</span>
+                <span class="count"></span>
+              </label>
+              <label class="net-row">
+                <input type="checkbox" id="lyr-connectors" checked />
+                <span class="obj-ico ico-conn"></span>
+                <span class="obj-name">Connectors</span>
+                <span class="count" id="cnt-conns">—</span>
+              </label>
+              <label class="net-row"
+                title="Toggle top 60 car OD flows across the network, or click any Zone to inspect its flows">
+                <input type="checkbox" id="lyr-desire" />
+                <span class="obj-ico ico-desire"></span>
+                <span class="obj-name">OD Desire Lines</span>
+                <span class="count" id="cnt-desire"></span>
+              </label>
+              <label class="net-row"
+                title="Toggle 3D extruded buildings (OpenFreeMap vector tiles, visible at zoom ≥ 12.5)">
+                <input type="checkbox" id="lyr-buildings-3d" />
+                <span class="obj-ico ico-building"></span>
+                <span class="obj-name">3D Buildings</span>
+                <span class="count"></span>
+              </label>
+            </div>
+
+            <div class="dock-section-header">
+              <span>Bookmarks</span>
+              <div class="bm-actions">
+                <button class="btn-xs" id="btn-bm-view" title="Save current map center &amp; zoom as a bookmark">+
+                  View</button>
+                <button class="btn-xs" id="btn-bm-selected"
+                  title="Bookmark the currently selected Link, Zone, Node, or Connector" disabled>+ Selected</button>
+              </div>
+            </div>
+            <div id="bookmarks-list" class="quick-pills">
+              <span class="bm-empty">Save a map view or selected object here.</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Visum "Legend" Dock Window -->
+        <section class="dock-window dock-legend">
+          <div class="dock-header">
+            <span class="dock-title">Legend</span>
+            <span class="dock-subtitle">Graphic Parameters</span>
+          </div>
+          <div class="dock-body">
+            <div class="legend-heading" id="legend-heading">Links — V/C Ratio</div>
+            <div id="legend" class="legend"></div>
+            <div class="legend-divider"></div>
+            <div class="legend-symbols">
+              <div class="legend-row"><span class="sym-dot node-dot"></span><span>Node</span></div>
+              <div class="legend-row"><span class="sym-dot zone-dot"></span><span>Zone Centroid</span></div>
+              <div class="legend-row"><span class="sym-poly"></span><span>Zone Polygon</span></div>
+              <div class="legend-row"><span class="sym-dash"></span><span>Zone Connector</span></div>
+              <div class="legend-row"><span class="swatch" style="background:#ec4899"></span><span>OD Desire Line</span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </aside>
+
+      <!-- Center: Interactive Map Canvas -->
+      <main id="editor-pane">
+        <div id="map-container">
+          <div id="map"></div>
+          <button id="btn-expand-left" class="dock-expand-tab dock-expand-left hidden"
+            title="Show Network / Legend panel">Network &#187;</button>
+          <button id="btn-expand-right" class="dock-expand-tab dock-expand-right hidden"
+            title="Show Quick View panel">&#171; Quick View</button>
+          <div id="box-select-rect" class="box-select-rect hidden"></div>
+          <div id="selection-banner" class="map-banner selection-banner hidden">
+            <span id="selection-banner-text">0 links selected</span>
+            <button id="btn-sel-edit-links" class="btn-xs primary">Edit in Links</button>
+            <button id="btn-sel-add-opp" class="btn-xs" title="Add the opposite direction of every selected link">+
+              Opposite Dirs</button>
+            <button id="btn-sel-clear" class="btn-xs">Clear</button>
+          </div>
+          <div id="compare-banner" class="map-banner compare-banner hidden">
+            <span id="compare-banner-text">Diff Mode: Current − Base</span>
+            <button id="btn-cmp-map-vol" class="btn-xs">Δ Vol</button>
+            <button id="btn-cmp-map-time" class="btn-xs">Δ tCur</button>
+            <button id="btn-cmp-map-summary" class="btn-xs primary">Summary</button>
+            <button id="btn-cmp-map-exit" class="btn-xs">Exit Diff</button>
+          </div>
+          <div id="desire-banner" class="map-banner hidden">
+            <span id="desire-banner-text"></span>
+            <button id="btn-clear-desire" class="btn-xs">Clear</button>
+          </div>
+          <div id="toast" class="toast hidden"></div>
+        </div>
+      </main>
+
+      <!-- Right Dock: Visum "Quick View" Window -->
+      <aside id="sidebar-right" class="dock-col">
+        <section class="dock-window dock-quickview">
+          <div class="dock-header">
+            <span class="dock-title" id="inspector-title">Quick View</span>
+            <span class="dock-hdr-right">
+              <span class="badge muted" id="inspector-type">No selection</span>
+              <button class="dock-collapse-btn" id="btn-collapse-right" title="Hide Quick View panel">&#187;</button>
+            </span>
+          </div>
+          <div class="dock-body" id="inspector-body">
+            <div class="empty-state">
+              <p><strong>Click any object in the Network Editor</strong> to inspect and edit its attributes in Quick
+                View:</p>
+              <ul>
+                <li><strong>Link</strong> — edit <code>v0</code>, capacity, length, lanes, link type, BPR parameters,
+                  and congestion toll <code>p<sub>a</sub></code> with live <code>t0</code> / <code>tcur</code> /
+                  <code>tgen</code> recalculation.
+                  Use <strong>Ctrl+Click</strong> or <strong>Shift+Drag</strong> to select multiple links and bulk-edit
+                  them in the <strong>Links</strong> tab.
+                </li>
+                <li><strong>Zone</strong> — edit name/coordinates and plot incoming or outgoing OD desire lines from any
+                  of the 6 matrices.</li>
+                <li><strong>Connector</strong> — edit access/egress length, <code>t0</code>, and capacity.</li>
+                <li><strong>Node</strong> — inspect turning volume and edit RT90 coordinates.</li>
+              </ul>
+              <p class="hint">Opposite link directions are offset side-by-side (right-hand traffic) so each direction
+                can be clicked independently. All edits and User Equilibrium results stay in your current browser
+                session — the server's model files are never modified.</p>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </div>
+
+    <!-- 4. Bottom PTV Visum Status Bar -->
+    <footer id="statusbar">
+      <div class="sb-cell sb-status" id="sb-status-text">Ready</div>
+      <div class="sb-sep"></div>
+      <div class="sb-cell mono" id="sb-rt90">RT90 X: — &nbsp; Y: —</div>
+      <div class="sb-sep"></div>
+      <div class="sb-cell mono" id="sb-wgs84">WGS84: 58.5920° N, 16.1850° E</div>
+      <div class="sb-sep"></div>
+      <div class="sb-cell mono" id="sb-zoom">Zoom: 11.4</div>
+      <div class="sb-spacer"></div>
+      <div class="sb-cell">EPSG:3021 (RT90 2.5 gon V)</div>
+    </footer>
+  </div>
+
+  <!-- Links & Congestion Pricing Dialog (Visum List Editor style) -->
+  <div id="modal-links" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-xl">
+      <div class="modal-header">
+        <div>
+          <h2>Links — Attributes, BPR Parameters &amp; Congestion Tolls (p<sub>a</sub>)</h2>
+          <div class="subtitle">Generalized link travel time: t<sub>a</sub>(v<sub>a</sub>) = t<sub>0</sub> &middot; (1 +
+            a &middot; (v / (c &middot; cap))<sup>b</sup>) + (60 / VoT) &middot; p<sub>a</sub> &nbsp;[min] &nbsp;(VoT in
+            SEK/h, p<sub>a</sub> in SEK)</div>
+        </div>
+        <button class="btn-icon" data-close="modal-links">&times;</button>
+      </div>
+
+      <div class="modal-toolbar links-toolbar">
+        <label class="links-vot-box" title="Global Value of Time (VoT) in SEK/hour applied to all link tolls p_a">
+          <span>Global VoT (SEK/h)</span>
+          <input id="links-vot" type="number" step="any" min="1" value="120" />
+          <span class="vot-hint" id="links-vot-note">10 SEK = +5.00 min</span>
+        </label>
+        <div class="tb-sep-sm"></div>
+        <select id="links-filter-mode" title="Filter which links are shown">
+          <option value="all">All Links</option>
+          <option value="selected">Selected Links Only</option>
+          <option value="tolled">Tolled Links Only (p_a &gt; 0)</option>
+        </select>
+        <select id="links-filter-type" title="Filter by link type">
+          <option value="all">All Link Types</option>
+        </select>
+        <input id="links-search" type="text" placeholder="Filter Link #, Node, or Type…" autocomplete="off" />
+      </div>
+
+      <div class="links-bulk-bar">
+        <span class="bulk-sel-badge" id="links-bulk-label">0 links selected</span>
+        <div class="bulk-group" title="Set a fixed portal/cordon toll p_a (SEK) on all selected links">
+          <input id="bulk-toll-sek" type="number" step="any" min="0" value="10" />
+          <button class="btn primary btn-xs" id="btn-bulk-set-toll">Set Fixed Toll (SEK)</button>
+        </div>
+        <div class="bulk-group"
+          title="Set a kilometer-based charge on all selected links: p_a = rate × (length_m / 1000)">
+          <input id="bulk-toll-km" type="number" step="any" min="0" value="5" />
+          <button class="btn primary btn-xs" id="btn-bulk-set-km">Set km Charge (SEK/km)</button>
+        </div>
+        <button class="btn secondary btn-xs" id="btn-bulk-zero-toll">Reset Selected p<sub>a</sub> = 0</button>
+        <div class="ue-actions-spacer"></div>
+        <button class="btn ghost btn-xs" id="btn-links-select-vis">Select Visible</button>
+        <button class="btn ghost btn-xs" id="btn-links-add-opp" title="Add opposite direction for every selected link">+
+          Opposite Dirs</button>
+        <button class="btn ghost btn-xs" id="btn-links-clear-sel">Clear Sel</button>
+        <button class="btn ghost btn-xs" id="btn-links-clear-all-tolls"
+          title="Reset p_a = 0 on every link in the network">Clear All Tolls</button>
+        <button class="btn ghost btn-xs" id="btn-links-export">Export CSV</button>
+      </div>
+
+      <div id="links-stats" class="stats-strip"></div>
+
+      <div class="table-scroll links-table-scroll">
+        <table class="data-table links-data-table">
+          <thead>
+            <tr>
+              <th style="width:28px;text-align:center;"><input type="checkbox" id="links-check-all"
+                  title="Toggle all visible links" /></th>
+              <th class="num">Link #</th>
+              <th>From → To</th>
+              <th>Type</th>
+              <th class="num">Len (m)</th>
+              <th class="num">v0</th>
+              <th class="num">Cap</th>
+              <th class="num">c</th>
+              <th class="num">a</th>
+              <th class="num">b</th>
+              <th class="num">p<sub>a</sub> (SEK)</th>
+              <th class="num">Toll (min)</th>
+              <th class="num">Vol</th>
+              <th class="num">V/C</th>
+              <th class="num">tCur</th>
+              <th class="num">tGen</th>
+              <th class="num">Rev (SEK)</th>
+            </tr>
+          </thead>
+          <tbody id="links-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Matrices Dialog (Visum Matrix Editor style) -->
+  <div id="modal-matrices" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <div>
+          <h2>Matrix Editor — OD Demand &amp; Generalized Costs</h2>
+          <div class="subtitle" id="matrix-subtitle">Select any matrix to filter, inspect, edit cells, or plot desire
+            lines</div>
+        </div>
+        <button class="btn-icon" data-close="modal-matrices">&times;</button>
+      </div>
+      <div class="modal-toolbar">
+        <select id="matrix-select"></select>
+        <input id="matrix-origin-filter" type="number" placeholder="Origin Zone ID" />
+        <input id="matrix-dest-filter" type="number" placeholder="Dest Zone ID" />
+        <label class="toggle inline"><input type="checkbox" id="matrix-nonzero" checked /> Non-zero only</label>
+        <button class="btn primary btn-sm" id="btn-matrix-refresh">Apply Filter</button>
+        <div class="ue-actions-spacer"></div>
+        <button class="btn secondary btn-sm" id="btn-compute-skims"
+          title="Compute OD travel-time skim matrices (tGen, tCur, t0) for the current browser session">Compute Car
+          Skims</button>
+        <button class="btn ghost btn-sm" id="btn-matrix-export" title="Export currently displayed matrix to CSV">Export
+          CSV</button>
+      </div>
+      <div id="matrix-stats" class="stats-strip"></div>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Origin Zone</th>
+              <th>Origin Name</th>
+              <th>Dest Zone</th>
+              <th>Dest Name</th>
+              <th class="num">Value</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="matrix-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Wardrop User Equilibrium Dialog (Frank-Wolfe + Armijo Line Search) -->
+  <div id="modal-ue" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-wide ue-modal">
+      <div class="modal-header">
+        <div>
+          <h2>Wardrop User Equilibrium — Frank–Wolfe (Armijo Line Search)</h2>
+          <div class="subtitle">Generalized link time: t<sub>a</sub>(v<sub>a</sub>) = t<sub>0</sub> &middot; (1 + a
+            &middot; (v / (c &middot; cap))<sup>b</sup>) + (60 / VoT) &middot; p<sub>a</sub> &nbsp;[min]</div>
+        </div>
+        <button class="btn-icon" id="btn-ue-close" title="Close dialog">&times;</button>
+      </div>
+
+      <div class="ue-config">
+        <label class="field ue-field-mat">
+          <span>Demand Matrix</span>
+          <select id="ue-matrix"></select>
+        </label>
+        <label class="field" title="Hourly capacity factor c (default 1 for FM, EM, LT, and Daily Composite)">
+          <span>Capacity Factor (c)</span>
+          <input id="ue-c-factor" type="number" step="any" min="0.001" value="1" />
+        </label>
+        <label class="field" title="Global Value of Time (VoT) in SEK/hour for link tolls p_a (default 120 SEK/h)">
+          <span>Global VoT (SEK/h)</span>
+          <input id="ue-vot" type="number" step="any" min="1" value="120" />
+        </label>
+        <label class="field">
+          <span>Max Iterations</span>
+          <input id="ue-max-iter" type="number" step="1" min="1" max="2000" value="100" />
+        </label>
+        <label class="field" title="Stopping tolerance on Relative Error = (UB − LB) / |LB|">
+          <span>Rel. Error Tol</span>
+          <input id="ue-rel-tol" type="number" step="any" min="1e-10" value="0.0001" />
+        </label>
+        <label class="field" title="Armijo sufficient-decrease constant σ ∈ (0, 1)">
+          <span>Armijo σ</span>
+          <input id="ue-sigma" type="number" step="any" min="0.00001" max="0.99" value="0.1" />
+        </label>
+        <label class="field" title="Armijo step-shrinking factor β ∈ (0, 1)">
+          <span>Armijo β</span>
+          <input id="ue-beta" type="number" step="any" min="0.05" max="0.95" value="0.5" />
+        </label>
+      </div>
+
+      <div class="ue-actions">
+        <button class="btn primary" id="btn-ue-run">Run Equilibrium</button>
+        <button class="btn secondary" id="btn-ue-stop" disabled>Stop</button>
+        <label class="toggle inline" id="ue-turns-wrap"
+          title="Apply intersection turn delays (t0_prt_sec) and turn prohibitions from turns.csv">
+          <input type="checkbox" id="ue-use-turns" checked />
+          <span>Turn delays</span>
+        </label>
+        <div class="ue-truck-ctrl hidden" id="ue-trucks-wrap"
+          title="Stage 1: pre-assign matching truck matrix (in car equivalents, with through-traffic penalties) as fixed background flow before Car UE">
+          <label class="toggle inline">
+            <input type="checkbox" id="ue-include-trucks" checked />
+            <span id="ue-truck-label">Pre-assign trucks</span>
+          </label>
+          <label class="ue-pcu-inline"
+            title="Passenger Car Equivalents (PCU) per truck (Visum .ver default = 1.0; typical HGV = 2.0)">
+            <span>PCU</span>
+            <input id="ue-truck-pcu" type="number" step="0.1" min="0.1" max="10" value="1.0" />
+          </label>
+        </div>
+        <span class="ue-toll-pill hidden" id="ue-toll-pill"
+          title="Active link tolls p_a in this browser session (edit in the Links tab)"></span>
+        <div class="ue-actions-spacer"></div>
+        <button class="btn ghost btn-sm" id="btn-ue-export" disabled>Export Log (CSV)</button>
+        <button class="btn success" id="btn-ue-apply" disabled>Apply to Map &amp; Exit</button>
+      </div>
+
+      <div class="ue-elastic-bar">
+        <label class="toggle inline ue-elastic-toggle">
+          <input type="checkbox" id="ue-elastic" />
+          <span><strong>Elastic demand</strong> (Logit Eq. 1)</span>
+        </label>
+        <label class="ue-pcu-inline" title="Global Logit cost-sensitivity parameter θ (Exercise 2 default = 0.05)">
+          <span>θ</span>
+          <input id="ue-theta" type="number" step="0.01" min="0.001" max="5" value="0.05" disabled />
+        </label>
+        <label class="ue-pcu-inline" title="Maximum outer Logit–UE iterations">
+          <span>Max Outer</span>
+          <input id="ue-max-outer" type="number" step="1" min="1" max="100" value="15" disabled />
+        </label>
+        <span class="ue-alt-note">
+          Alt time c<sub>ij</sub><sup>alt</sup>: <strong id="ue-alt-label">min(Bike, PuT)</strong>
+          <span class="info-tip" tabindex="0" aria-label="How alternative-mode travel time is computed">i
+            <span class="info-tip-pop">
+              <strong>Fixed Multimodal Alternative Time (c<sub>ij</sub><sup>alt</sup>)</strong><br />
+              Computed from the model's CSV skims as <code>min(Bike [TT_Cykel], PuT [IVT+OWT+TWT+WKT+ACT+EGT])</code>
+              (falling back to 2&times; untolled car time only where both are unreachable), and kept
+              <strong>fixed</strong> across all toll and &theta; experiments.<br /><br />
+              <strong>Potential Demand (T<sub>ij</sub><sup>max</sup>)</strong><br />
+              Pivot-calibrated from the untolled baseline at the selected &theta; so zero-toll elastic equilibrium
+              reproduces the exact calibrated fixed demand for any &theta;:
+              <code>T<sub>ij</sub> = T<sub>ij</sub><sup>max</sup> / (1 + exp(&theta;&middot;(c<sub>ij</sub><sup>car</sup> &minus; c<sub>ij</sub><sup>alt</sup>)))</code>.
+            </span>
+          </span>
+        </span>
+      </div>
+
+      <div id="ue-status-strip" class="stats-strip">
+        <span>Status: <strong id="ue-state-badge">Idle</strong></span>
+        <span>Iter: <strong id="ue-stat-iter">—</strong></span>
+        <span>Rel. Error: <strong id="ue-stat-rel">—</strong></span>
+        <span>Assigned Trips: <strong id="ue-stat-trips">—</strong></span>
+        <span>Elapsed: <strong id="ue-stat-time">—</strong></span>
+      </div>
+
+      <div class="ue-chart-wrap" id="ue-charts-grid">
+        <div class="ue-chart-panel">
+          <div class="ue-chart-title hidden" id="ue-chart-left-title">Inner Frank–Wolfe UE (UB &amp; LB)</div>
+          <svg id="ue-svg" viewBox="0 0 840 135" width="100%" height="135"></svg>
+        </div>
+        <div class="ue-chart-panel hidden" id="ue-chart-elastic-panel">
+          <div class="ue-chart-title">Outer Elastic Demand (Logit Eq. 1)</div>
+          <svg id="ue-svg-elastic" viewBox="0 0 440 135" width="100%" height="135"></svg>
+        </div>
+      </div>
+
+      <div class="table-scroll ue-log-scroll" id="ue-log-scroll">
+        <table class="data-table ue-log-table">
+          <thead id="ue-log-thead">
+            <tr>
+              <th class="num" style="width:68px;">Iter</th>
+              <th class="num">Upper Bound (UB)</th>
+              <th class="num">Lower Bound (LB)</th>
+              <th class="num">Relative Error</th>
+              <th class="num">Accepted Step (α)</th>
+              <th class="num" style="width:82px;">Time (s)</th>
+            </tr>
+          </thead>
+          <tbody id="ue-log-tbody">
+            <tr class="ue-empty-row">
+              <td colspan="6">Select a demand matrix and click <strong>Run Equilibrium</strong> to start Frank–Wolfe
+                iterations.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scenario Comparison Dialog (Base Scenario A vs. Current Scenario B) -->
+  <div id="modal-compare" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-xl">
+      <div class="modal-header">
+        <div>
+          <h2>Scenario Comparison — Current (B) vs. Base (A)</h2>
+          <div class="subtitle" id="compare-subtitle">Save an assignment as Base (A), then run a toll or km-charge
+            scenario (B) to compare flows, travel times, and demand</div>
+        </div>
+        <button class="btn-icon" data-close="modal-compare">&times;</button>
+      </div>
+
+      <div class="modal-toolbar compare-toolbar">
+        <button class="btn primary btn-sm" id="btn-cmp-save-base">Save Current as Base (A)</button>
+        <button class="btn secondary btn-sm" id="btn-cmp-show-vol" disabled>Show Δ Vol on Map</button>
+        <button class="btn secondary btn-sm" id="btn-cmp-show-tcur" disabled>Show Δ tCur on Map</button>
+        <div class="ue-actions-spacer"></div>
+        <button class="btn ghost btn-sm" id="btn-cmp-export" disabled>Export Comparison (CSV)</button>
+        <button class="btn ghost btn-sm" id="btn-cmp-clear-base" disabled>Clear Base</button>
+      </div>
+
+      <div id="compare-empty" class="compare-empty">
+        <p><strong>No Base Scenario saved yet.</strong></p>
+        <p>1. Run a baseline assignment (e.g., <code>TotBil_FM</code> with zero tolls) and click <strong>Apply to Map
+            &amp; Exit</strong>.<br />
+          2. Click <strong>Save Current as Base (A)</strong> above (or <strong>Save Base</strong> in the toolbar).<br />
+          3. Add link tolls or a kilometer charge in the <strong>Links</strong> tab, re-run <strong>User
+            Equilibrium</strong>, and open <strong>Compare</strong> to view red/green flow differences, travel time
+          shifts, demand changes, and toll revenue.</p>
+      </div>
+
+      <div id="compare-content" class="compare-content hidden">
+        <div class="compare-scenario-strip">
+          <span>Base (A): <strong id="cmp-base-name">—</strong></span>
+          <span>Current (B): <strong id="cmp-curr-name">—</strong></span>
+        </div>
+
+        <div id="compare-stale-warn" class="compare-stale-warn hidden">
+          <span id="compare-stale-text"></span>
+          <button class="btn primary btn-xs" id="btn-cmp-open-ue">Open User Equilibrium</button>
+        </div>
+
+        <div class="compare-kpi-grid">
+          <div class="compare-card">
+            <h3>Network-Wide KPIs (B − A)</h3>
+            <table class="data-table cmp-kpi-table">
+              <thead>
+                <tr>
+                  <th>Metric</th>
+                  <th class="num">Base (A)</th>
+                  <th class="num">Current (B)</th>
+                  <th class="num">Diff (B − A)</th>
+                  <th class="num">Change</th>
+                </tr>
+              </thead>
+              <tbody id="cmp-net-kpi-tbody"></tbody>
+            </table>
+          </div>
+          <div class="compare-card">
+            <div class="compare-card-hdr">
+              <h3>Focus Subset ("City Center")</h3>
+              <select id="cmp-subset-mode" class="cmp-subset-sel">
+                <option value="selected">Selected Links</option>
+                <option value="tolled">Tolled Links (p_a &gt; 0)</option>
+              </select>
+            </div>
+            <table class="data-table cmp-kpi-table">
+              <thead>
+                <tr>
+                  <th>Metric</th>
+                  <th class="num">Base (A)</th>
+                  <th class="num">Current (B)</th>
+                  <th class="num">Diff (B − A)</th>
+                  <th class="num">Change</th>
+                </tr>
+              </thead>
+              <tbody id="cmp-sub-kpi-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="compare-links-bar">
+          <strong>Link-by-Link Differences</strong>
+          <select id="cmp-sort-by">
+            <option value="abs_vol">Sort by Largest |Δ Vol|</option>
+            <option value="vol_dec">Largest Decrease (−Δ Vol)</option>
+            <option value="vol_inc">Largest Increase (+Δ Vol)</option>
+            <option value="abs_tcur">Largest |Δ tCur|</option>
+            <option value="rev">Largest Toll Revenue</option>
+          </select>
+          <input id="cmp-link-search" type="text" placeholder="Filter Link # or Node…" autocomplete="off" />
+          <label class="toggle inline"><input type="checkbox" id="cmp-changed-only" checked /> Changed links
+            only</label>
+          <span class="cmp-count-note" id="cmp-links-count"></span>
+        </div>
+
+        <div class="table-scroll compare-table-scroll">
+          <table class="data-table links-data-table">
+            <thead>
+              <tr>
+                <th class="num">Link #</th>
+                <th>From → To</th>
+                <th>Type</th>
+                <th class="num">Base Vol</th>
+                <th class="num">Curr Vol</th>
+                <th class="num">Δ Vol</th>
+                <th class="num">Δ %</th>
+                <th class="num">Base tCur</th>
+                <th class="num">Curr tCur</th>
+                <th class="num">Δ tCur</th>
+                <th class="num">Toll (SEK)</th>
+                <th class="num">Rev (SEK)</th>
+              </tr>
+            </thead>
+            <tbody id="cmp-links-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script>window.MAPNET_BASEMAPS = {{ basemaps | tojson }};</script>
+  <script src="/static/app.js"></script>
+</body>
+
+</html>

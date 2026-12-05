@@ -1,0 +1,18 @@
+# Model network data, GeoJSONs, OD matrices, backups & caches (restricted — never commit)
+output/
+output2026/
+
+# Visum binary source files (in case any are placed here later)
+*.ver
+
+# Environment / local secrets
+.env
+.env.*
+
+# Python & OS clutter
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.DS_Store
+Thumbs.db
