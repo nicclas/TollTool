@@ -1940,12 +1940,16 @@ def run_daily_composite_ue(
     dy_link_c_eff = [None] * n_links
     dy_conn_vol = np.zeros(n_conns, dtype=np.float64)
     dy_node_vol = np.zeros(n_nodes, dtype=np.float64)
+    first_turn_vol = first_res.get("turn_vol")
+    dy_turn_vol = np.zeros(len(first_turn_vol), dtype=np.float64) if first_turn_vol is not None else None
 
     for _, weight, res in period_results:
         lv = np.array(res["link_vol"], dtype=np.float64)
         dy_link_vol += weight * lv
         dy_conn_vol += weight * np.array(res["conn_vol"], dtype=np.float64)
         dy_node_vol += weight * np.array(res["node_turn_vol"], dtype=np.float64)
+        if dy_turn_vol is not None and res.get("turn_vol") is not None:
+            dy_turn_vol += weight * np.array(res["turn_vol"], dtype=np.float64)
         res_tgen = res.get("link_tgen") or res["link_tcur"]
         for i in range(n_links):
             tc = res["link_tcur"][i]
@@ -2026,7 +2030,7 @@ def run_daily_composite_ue(
         "link_tgen": dy_link_tgen,
         "link_c_eff": dy_link_c_eff,
         "conn_vol": [float(v) for v in dy_conn_vol],
-        "turn_vol": None,
+        "turn_vol": [float(v) for v in dy_turn_vol] if dy_turn_vol is not None else None,
         "node_turn_vol": [float(v) for v in dy_node_vol],
         "summary": summary,
     }

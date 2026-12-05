@@ -275,6 +275,7 @@ let rt90Fit = null; // local affine calibration WGS84 -> RT90 for live status ba
 let state = {
   meta: null,
   network: null,
+  turnsByNode: new Map(),
   selected: null,
   selectedLinkIndices: new Set(),
   desireData: null,
@@ -581,6 +582,15 @@ async function loadAllData() {
   ]);
   state.meta = await metaRes.json();
   state.network = await netRes.json();
+  state.turnsByNode = new Map();
+  for (const t of (state.network.turns || [])) {
+    let arr = state.turnsByNode.get(t.via_node_id);
+    if (!arr) {
+      arr = [];
+      state.turnsByNode.set(t.via_node_id, arr);
+    }
+    arr.push(t);
+  }
   state.activeCFactor = Number(state.meta?.base_c_factor || 1.0);
   const serverBms = (await bmRes.json()).bookmarks || [];
   state.bookmarks = loadSessionBookmarks(serverBms);
@@ -1562,12 +1572,46 @@ function renderInspector(feature) {
     titleEl.textContent = `Quick View — Node ${p.node_id}`;
     badgeEl.textContent = `Index ${p.node_index}`;
     badgeEl.classList.remove("muted");
+    const nodeTurns = state.turnsByNode.get(p.node_id) || [];
+    const hasTurnVols = nodeTurns.some(t => (Number(t.vol) || 0) > 0.05);
+    const hasBaseTurns = Boolean(state.baseScenario?.turn_vol && state.baseScenario.turn_vol.length === (state.network?.turns?.length || 0));
+    const turnsSection = nodeTurns.length ? `
+      <div class="card">
+        <div class="turn-card-hdr">
+          <h2>Turning Movements (${nodeTurns.length})</h2>
+          <label class="turn-filter-lbl"><input type="checkbox" id="qv-turns-nz" ${hasTurnVols ? "checked" : ""} /> Non-zero</label>
+        </div>
+        <div class="turn-scroll">
+          <table class="turn-table">
+            <thead>
+              <tr>
+                <th>From → To</th>
+                <th>Dir</th>
+                <th class="num">t0</th>
+                <th class="num">Vol</th>
+                ${hasBaseTurns ? `<th class="num">Δ Vol</th>` : ""}
+              </tr>
+            </thead>
+            <tbody id="qv-turns-tbody"></tbody>
+          </table>
+        </div>
+        <div class="turn-note">${
+          !state.assignedScenario
+            ? "Run User Equilibrium (with Turn delays checked) to compute turning volumes. Hover any row to highlight the movement on the map."
+            : (state.currentRunMeta && state.currentRunMeta.use_turns === false)
+              ? "Turn delays were unchecked in the last UE run — check Turn delays in UE to compute turning volumes."
+              : "Hover a movement to highlight incoming → outgoing links on the map."
+        }</div>
+      </div>
+    ` : "";
+
     bodyEl.innerHTML = `
       <table class="qv-table">
         <tr><th>Node No</th><td>${p.node_id}</td></tr>
         <tr><th>VolVehPrT (Turns)</th><td>${p.assigned_node_turn_vol_prt.toFixed(1)}</td></tr>
         <tr><th>ZCoord</th><td>${p.z.toFixed(2)} m</td></tr>
       </table>
+      ${turnsSection}
       <form id="edit-node-form" class="card edit-form">
         <h2>Edit Node Coordinates (RT90)</h2>
         <div class="grid-2">
@@ -1577,6 +1621,67 @@ function renderInspector(feature) {
         <div class="form-actions"><button type="submit" class="btn primary" style="flex:1">Apply to Session</button></div>
       </form>
     `;
+
+    if (nodeTurns.length) {
+      const nzCb = document.getElementById("qv-turns-nz");
+      const tbody = document.getElementById("qv-turns-tbody");
+      const dirBadge = (t) => {
+        if (!t.car_allowed) return `<span class="turn-dir turn-dir-ban">✕ Ban</span>`;
+        if (t.orientation === "left") return `<span class="turn-dir turn-dir-left">← L</span>`;
+        if (t.orientation === "straight") return `<span class="turn-dir turn-dir-straight">↑ S</span>`;
+        if (t.orientation === "right") return `<span class="turn-dir turn-dir-right">→ R</span>`;
+        if (t.orientation === "uturn" || t.is_uturn) return `<span class="turn-dir turn-dir-uturn">↺ U</span>`;
+        return `<span class="turn-dir turn-dir-other">•</span>`;
+      };
+      const renderTurnsRows = () => {
+        const nzOnly = Boolean(nzCb?.checked);
+        let rows = nodeTurns.filter(t => {
+          if (!nzOnly) return true;
+          const v = Number(t.vol) || 0;
+          const dv = hasBaseTurns ? Math.abs(Number(t.diff_vol) || 0) : 0;
+          return v > 0.05 || dv > 0.05;
+        });
+        rows.sort((a, b) => (Number(b.vol) || 0) - (Number(a.vol) || 0) || a.from_node_id - b.from_node_id || a.to_node_id - b.to_node_id);
+        if (!rows.length) {
+          tbody.innerHTML = `<tr><td colspan="${hasBaseTurns ? 5 : 4}" style="text-align:center;color:#64748b;padding:10px;">No non-zero turns — uncheck "Non-zero" to view all movements.</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = rows.map(t => {
+          const v = Number(t.vol) || 0;
+          const cls = !t.car_allowed ? "turn-banned" : (v <= 0.05 ? "turn-zero" : "");
+          const t0Txt = t.t0_prt_sec > 0 ? `${Math.round(t.t0_prt_sec)}s` : "0s";
+          let diffTd = "";
+          if (hasBaseTurns) {
+            const dv = Number(t.diff_vol) || 0;
+            diffTd = `<td class="num">${fmtDeltaCell(dv, 1, true)}</td>`;
+          }
+          return `<tr class="${cls}" data-fl="${t.from_link_index}" data-tl="${t.to_link_index}" title="Link #${t.from_link_id} (${t.from_node_id}→${t.via_node_id}) → Link #${t.to_link_id} (${t.via_node_id}→${t.to_node_id})${t.car_allowed ? "" : " [Prohibited]"}">
+            <td><strong>${t.from_node_id}</strong> → <strong>${t.to_node_id}</strong></td>
+            <td>${dirBadge(t)}</td>
+            <td class="num">${t0Txt}</td>
+            <td class="num">${v > 0.05 ? `<strong>${v.toFixed(1)}</strong>` : "0.0"}</td>
+            ${diffTd}
+          </tr>`;
+        }).join("");
+      };
+      renderTurnsRows();
+      if (nzCb) nzCb.addEventListener("change", renderTurnsRows);
+      if (tbody) {
+        tbody.addEventListener("mouseover", (ev) => {
+          const tr = ev.target.closest("tr[data-fl]");
+          if (!tr || !map || !map.getSource("selected")) return;
+          const fl = getLinkByIndex(Number(tr.dataset.fl));
+          const tl = getLinkByIndex(Number(tr.dataset.tl));
+          const feats = [feature];
+          if (fl) feats.push(fl);
+          if (tl && tl !== fl) feats.push(tl);
+          map.getSource("selected").setData({ type: "FeatureCollection", features: feats });
+        });
+        tbody.addEventListener("mouseleave", () => {
+          syncSelectedMapHighlight();
+        });
+      }
+    }
     document.getElementById("edit-node-form").addEventListener("submit", (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
@@ -2812,6 +2917,15 @@ function applyUeAndExit() {
     nodes[i].properties.assigned_node_turn_vol_prt = Number(res.node_turn_vol[i]);
   }
 
+  const turns = state.network.turns || [];
+  if (Array.isArray(res.turn_vol)) {
+    for (let i = 0; i < turns.length && i < res.turn_vol.length; i++) {
+      turns[i].vol = Number(res.turn_vol[i]);
+    }
+  } else {
+    for (let i = 0; i < turns.length; i++) turns[i].vol = 0;
+  }
+
   state.activeCFactor = Number(res.c_factor || 1.0);
   const isElastic = Boolean(res.summary?.elastic_demand);
   const scenPrefix = isElastic ? "Elastic " : "";
@@ -2841,6 +2955,7 @@ function applyUeAndExit() {
     toll_revenue_sek: Number(res.summary?.toll_revenue_sek || 0),
     max_vc: Number(res.summary?.max_vc || 0),
     congested_links: Number(res.summary?.congested_links || 0),
+    use_turns: Boolean(res.use_turns ?? res.summary?.use_turns),
     session_matrices: res.session_matrices || null
   };
   state.editedSinceApply = false;
@@ -2925,6 +3040,7 @@ function captureCurrentScenarioSnapshot() {
     link_tgen: links.map(f => Number(f.properties.tgen_prt_min ?? f.properties.tcur_prt_min) || 0),
     link_vc: links.map(f => Number(f.properties.vc_ratio) || 0),
     link_toll: links.map(f => Number(f.properties.toll_sek) || 0),
+    turn_vol: (state.network.turns || []).map(t => Number(t.vol) || 0),
     session_matrices: state.currentRunMeta?.session_matrices || null
   };
 }
@@ -2958,6 +3074,18 @@ function recomputeScenarioDiffs() {
       p.diff_tcur_min = 0;
       p.diff_tgen_min = 0;
       p.diff_vc = 0;
+    }
+  }
+
+  const turns = state.network.turns || [];
+  for (let i = 0; i < turns.length; i++) {
+    const t = turns[i];
+    if (base && Array.isArray(base.turn_vol) && i < base.turn_vol.length) {
+      t.base_vol = base.turn_vol[i];
+      t.diff_vol = Number(((Number(t.vol) || 0) - base.turn_vol[i]).toFixed(4));
+    } else {
+      t.base_vol = null;
+      t.diff_vol = 0;
     }
   }
 

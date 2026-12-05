@@ -497,6 +497,29 @@ def api_network():
             }
         )
 
+    turns_list = []
+    turns_path = DATA_DIR / "turns.csv"
+    if turns_path.exists():
+        _, turn_rows = _read_csv(turns_path)
+        for r in turn_rows:
+            turns_list.append(
+                {
+                    "turn_index": int(r["turn_index"]),
+                    "from_node_id": int(r["from_node_id"]),
+                    "via_node_id": int(r["via_node_id"]),
+                    "to_node_id": int(r["to_node_id"]),
+                    "from_link_index": int(r["from_link_index"]),
+                    "to_link_index": int(r["to_link_index"]),
+                    "from_link_id": int(r["from_link_id"]),
+                    "to_link_id": int(r["to_link_id"]),
+                    "orientation": r.get("orientation", "other"),
+                    "is_uturn": int(r.get("is_uturn", 0)) == 1,
+                    "t0_prt_sec": float(r.get("t0_prt_sec", 0.0)),
+                    "car_allowed": int(r.get("car_allowed", 1)) == 1,
+                    "vol": 0.0,
+                }
+            )
+
     return jsonify(
         {
             "links": {"type": "FeatureCollection", "features": link_features},
@@ -504,6 +527,7 @@ def api_network():
             "zones": {"type": "FeatureCollection", "features": zone_features},
             "zone_polygons": zone_polygons_fc,
             "connectors": {"type": "FeatureCollection", "features": conn_features},
+            "turns": turns_list,
         }
     )
 
@@ -975,6 +999,8 @@ def api_ue_run():
                         "link_c_eff": [round(v, 6) if v is not None else None for v in res["link_c_eff"]],
                         "conn_vol": [round(v, 4) for v in res["conn_vol"]],
                         "node_turn_vol": [round(v, 4) for v in res["node_turn_vol"]],
+                        "turn_vol": [round(v, 4) for v in res["turn_vol"]] if res.get("turn_vol") is not None else None,
+                        "use_turns": bool(res.get("use_turns", use_turns)),
                         "summary": res["summary"],
                     }
                     if "session_matrices" in res:

@@ -687,6 +687,85 @@ html, body {
 .qv-table td.warn { color: var(--warn); background: var(--warn-bg); }
 .qv-table td.danger { color: var(--danger); background: var(--danger-bg); }
 
+/* Node Intersection Turning Movements Table (Quick View) */
+.turn-card-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  border-bottom: 1px solid var(--border-light);
+  padding-bottom: 4px;
+  margin-bottom: 6px;
+}
+.turn-card-hdr h2 {
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+}
+.turn-filter-lbl {
+  font-size: 10.5px;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  user-select: none;
+}
+.turn-filter-lbl input { width: auto; margin: 0; accent-color: var(--ptv-blue); }
+.turn-scroll {
+  max-height: 270px;
+  overflow-y: auto;
+  border: 1px solid var(--border-light);
+  border-radius: 3px;
+  background: var(--surface);
+}
+.turn-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+.turn-table th {
+  position: sticky;
+  top: 0;
+  background: #F1F5F9;
+  color: #475569;
+  font-weight: 600;
+  font-size: 10px;
+  text-transform: uppercase;
+  padding: 4px 5px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  z-index: 1;
+}
+.turn-table th.num, .turn-table td.num { text-align: right; font-family: var(--mono); }
+.turn-table td {
+  padding: 3px 5px;
+  border-bottom: 1px solid var(--border-light);
+  white-space: nowrap;
+}
+.turn-table tbody tr { cursor: pointer; }
+.turn-table tbody tr:hover { background: var(--ptv-selection); }
+.turn-table tbody tr.turn-zero { color: var(--muted); }
+.turn-table tbody tr.turn-banned { background: #FFF5F5; color: #991B1B; }
+.turn-dir {
+  display: inline-block;
+  padding: 0 4px;
+  border-radius: 2px;
+  font-size: 10px;
+  font-weight: 700;
+}
+.turn-dir-left { background: #FEF3C7; color: #92400E; }
+.turn-dir-straight { background: #DCFCE7; color: #166534; }
+.turn-dir-right { background: #E0F2FE; color: #075985; }
+.turn-dir-uturn { background: #F3E8FF; color: #6B21A8; }
+.turn-dir-other { background: #F1F5F9; color: #475569; }
+.turn-dir-ban { background: #FEE2E2; color: #B91C1C; }
+.turn-note {
+  margin-top: 5px;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
 .card {
   background: var(--surface-alt);
   border: 1px solid var(--border);
