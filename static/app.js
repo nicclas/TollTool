@@ -575,9 +575,9 @@ function syncMapFromSessionState() {
 
 async function loadAllData() {
   const [metaRes, netRes, bmRes] = await Promise.all([
-    fetch("/api/metadata"),
-    fetch("/api/network"),
-    fetch("/api/bookmarks")
+    fetch("api/metadata"),
+    fetch("api/network"),
+    fetch("api/bookmarks")
   ]);
   state.meta = await metaRes.json();
   state.network = await netRes.json();
@@ -1614,7 +1614,7 @@ async function showDesireLines(code, zoneId = null, direction = "outgoing", zone
     qs.set("zone_id", String(zoneId));
     qs.set("direction", direction);
   }
-  const res = await fetch(`/api/matrices/${encodeURIComponent(code)}/desire_lines?${qs.toString()}`);
+  const res = await fetch(`api/matrices/${encodeURIComponent(code)}/desire_lines?${qs.toString()}`);
   const fc = await res.json();
   state.desireData = fc;
   map.getSource("desire").setData(fc);
@@ -2031,7 +2031,7 @@ async function queryMatrix() {
   if (orig) qs.set("origin", orig);
   if (dest) qs.set("dest", dest);
 
-  const res = await fetch(`/api/matrices/${encodeURIComponent(code)}?${qs.toString()}`);
+  const res = await fetch(`api/matrices/${encodeURIComponent(code)}?${qs.toString()}`);
   const data = await res.json();
   const m = data.meta;
   document.getElementById("matrix-subtitle").textContent = m.description;
@@ -2088,7 +2088,7 @@ async function computeSessionSkims() {
   try {
     const useTurns = Boolean(state.meta?.has_turns && document.getElementById("ue-use-turns")?.checked !== false);
     const linkTcur = state.network.links.features.map(f => Number(f.properties.tcur_prt_min));
-    const res = await fetch("/api/skims/compute", {
+    const res = await fetch("api/skims/compute", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -2151,7 +2151,7 @@ async function exportCurrentMatrixCsv() {
   const qs = new URLSearchParams({ nonzero: nz, limit: "60000" });
   if (orig) qs.set("origin", orig);
   if (dest) qs.set("dest", dest);
-  const res = await fetch(`/api/matrices/${encodeURIComponent(code)}?${qs.toString()}`);
+  const res = await fetch(`api/matrices/${encodeURIComponent(code)}?${qs.toString()}`);
   const data = await res.json();
   const lines = ["origin_zone_id,destination_zone_id,value"];
   for (const e of data.entries || []) lines.push(`${e.origin_zone_id},${e.destination_zone_id},${e.value}`);
@@ -2479,7 +2479,7 @@ async function runUserEquilibrium() {
   setUeControlsRunning(true);
 
   try {
-    const res = await fetch("/api/ue/run", {
+    const res = await fetch("api/ue/run", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       signal: ueState.abortCtrl.signal,
