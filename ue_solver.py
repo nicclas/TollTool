@@ -1361,6 +1361,47 @@ def run_frank_wolfe_ue(
     }
 
 
+def _build_session_skim_matrices(
+    data_dir: Path,
+    net: UENetworkData,
+    link_tcur: list[float | None],
+    link_tgen: list[float | None] | None = None,
+    adjusted_demand: np.ndarray | None = None,
+    precomputed_tgen_skim: np.ndarray | None = None,
+    precomputed_c_alt: np.ndarray | None = None,
+) -> dict[str, Any]:
+    """Compute and pack OD car skims (tGen, tCur, t0) and alt-mode skim for browser session inspection."""
+    full_tcur = np.array([float(v) if v is not None else 0.0 for v in link_tcur], dtype=np.float64)
+    src_tgen = link_tgen if link_tgen is not None else link_tcur
+    full_tgen = np.array([float(v) if v is not None else 0.0 for v in src_tgen], dtype=np.float64)
+
+    tcur_skim = compute_od_skims(net, full_tcur[net.routable_link_pos])
+    tgen_skim = (
+        precomputed_tgen_skim
+        if precomputed_tgen_skim is not None
+        else compute_od_skims(net, full_tgen[net.routable_link_pos])
+    )
+    t0_skim = compute_od_skims(net, net.t0_link)
+    if precomputed_c_alt is not None:
+        c_alt = precomputed_c_alt
+    else:
+        c_alt, _, _ = load_alt_mode_time_matrix(data_dir, net.zone_ids, c_car_base=tcur_skim)
+
+    def _pack(arr: np.ndarray, decimals: int = 3) -> list[list[float | None]]:
+        return [[round(float(v), decimals) if np.isfinite(v) else None for v in row] for row in arr]
+
+    out: dict[str, Any] = {
+        "zone_ids": net.zone_ids,
+        "tgen_skim": _pack(tgen_skim, 3),
+        "tcur_skim": _pack(tcur_skim, 3),
+        "t0_skim": _pack(t0_skim, 3),
+        "alt_time_skim": _pack(c_alt, 3),
+    }
+    if adjusted_demand is not None:
+        out["adjusted_demand"] = _pack(adjusted_demand, 4)
+    return out
+
+
 def run_two_stage_ue(
     data_dir: Path,
     matrix_code: str,
@@ -1376,6 +1417,7 @@ def run_two_stage_ue(
     latest_holder: dict[str, Any] | None = None,
     overrides: dict[str, Any] | None = None,
     vot_sek_per_h: float = 120.0,
+    include_session_matrices: bool = True,
 ) -> Iterator[dict[str, Any]]:
     """Run optional Stage-1 Truck UE (in PCU with truck link penalties) followed by Stage-2 Car UE."""
     truck_code = get_paired_truck_matrix(data_dir, matrix_code) if include_trucks else None
@@ -1449,7 +1491,7 @@ def run_two_stage_ue(
         }
         yield {"type": "truck_done", **truck_info}
 
-    yield from run_frank_wolfe_ue(
+    for ev in run_frank_wolfe_ue(
         car_net,
         max_iter=max_iter,
         rel_tol=rel_tol,
@@ -1457,7 +1499,18 @@ def run_two_stage_ue(
         armijo_beta=armijo_beta,
         latest_holder=latest_holder,
         truck_info=truck_info,
-    )
+    ):
+        if ev["type"] == "done" and include_session_matrices:
+            res_d = dict(ev["result"])
+            res_d["session_matrices"] = _build_session_skim_matrices(
+                data_dir,
+                car_net,
+                res_d["link_tcur"],
+                res_d.get("link_tgen"),
+            )
+            ev = dict(ev)
+            ev["result"] = res_d
+        yield ev
 
 
 def run_elastic_ue(
@@ -1753,30 +1806,22 @@ def run_elastic_ue(
     final_summary["rel_l1_diff"] = last_rel_l1_diff
     final_res["summary"] = final_summary
 
-    # Compute full OD physical + generalized skims for inspection in the Matrices tab
+    # Compute full OD physical + generalized + free-flow skims for inspection in the Matrices dialog
     if include_session_matrices:
-        full_tgen = np.array([v if v is not None else 0.0 for v in final_res["link_tgen"]], dtype=np.float64)
-        full_tcur = np.array([v if v is not None else 0.0 for v in final_res["link_tcur"]], dtype=np.float64)
-        tgen_skim = (
+        pre_tgen = (
             last_c_car_gen
             if (last_c_car_gen is not None and len(active_origins) == car_net.n_zones)
-            else compute_od_skims(car_net, full_tgen[car_net.routable_link_pos])
+            else None
         )
-        tcur_skim = compute_od_skims(car_net, full_tcur[car_net.routable_link_pos])
-
-        def _pack_sparse_or_full(arr: np.ndarray, decimals: int = 3) -> list[list[float | None]]:
-            out_rows: list[list[float | None]] = []
-            for r in arr:
-                out_rows.append([round(float(v), decimals) if np.isfinite(v) else None for v in r])
-            return out_rows
-
-        final_res["session_matrices"] = {
-            "zone_ids": car_net.zone_ids,
-            "adjusted_demand": _pack_sparse_or_full(cur_demand, 4),
-            "tgen_skim": _pack_sparse_or_full(tgen_skim, 3),
-            "tcur_skim": _pack_sparse_or_full(tcur_skim, 3),
-            "alt_time_skim": _pack_sparse_or_full(c_alt, 3),
-        }
+        final_res["session_matrices"] = _build_session_skim_matrices(
+            data_dir,
+            car_net,
+            final_res["link_tcur"],
+            final_res.get("link_tgen"),
+            adjusted_demand=cur_demand,
+            precomputed_tgen_skim=pre_tgen,
+            precomputed_c_alt=c_alt,
+        )
 
     elapsed_total = round(time.perf_counter() - t_all, 3)
     yield {
@@ -1881,6 +1926,7 @@ def run_daily_composite_ue(
                 armijo_beta=armijo_beta,
                 overrides=overrides,
                 vot_sek_per_h=vot_sek_per_h,
+                include_session_matrices=False,
             )
         )
         for ev in sub_stream:
@@ -1984,7 +2030,7 @@ def run_daily_composite_ue(
         matrix_code="TotBil_FM",
         c_factor=c_factor,
         prev_c_factor=prev_c_factor,
-        use_turns=False,
+        use_turns=use_turns,
         overrides=overrides,
         vot_sek_per_h=vot_sek_per_h,
         apply_tolls=True,
@@ -2032,6 +2078,7 @@ def run_daily_composite_ue(
         "conn_vol": [float(v) for v in dy_conn_vol],
         "turn_vol": [float(v) for v in dy_turn_vol] if dy_turn_vol is not None else None,
         "node_turn_vol": [float(v) for v in dy_node_vol],
+        "session_matrices": _build_session_skim_matrices(data_dir, ref_net, dy_link_tcur, dy_link_tgen),
         "summary": summary,
     }
 

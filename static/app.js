@@ -47,17 +47,22 @@ const COLOR_STYLES = {
     ]
   },
   cap: {
-    title: "Links — Capacity (cap_prt)",
-    expr: ["match", ["get", "cap_prt"],
-      900, "#006BB6",
-      1800, "#d97706",
-      3600, "#dc2626",
-      "#9333ea"
+    title: "Links — Hourly Capacity (cap_prt, veh/h)",
+    expr: ["interpolate", ["linear"], ["coalesce", ["get", "cap_prt"], 0],
+      0, "#94a3b8",
+      300, "#0284c7",
+      700, "#16a34a",
+      1200, "#eab308",
+      2000, "#f97316",
+      3000, "#dc2626"
     ],
     legend: [
-      ["#006BB6", "900 veh/period"],
-      ["#d97706", "1,800 veh/period"],
-      ["#dc2626", "3,600 veh/period"]
+      ["#94a3b8", "0 veh/h (Closed / one-way)"],
+      ["#0284c7", "300 veh/h (Local)"],
+      ["#16a34a", "700 veh/h (Collector)"],
+      ["#eab308", "1,200 veh/h (Arterial)"],
+      ["#f97316", "2,000 veh/h (Express / 2-lane)"],
+      ["#dc2626", "≥ 3,000 veh/h (Highway)"]
     ]
   },
   vol: {
@@ -180,26 +185,29 @@ const COLOR_STYLES = {
   },
   type: {
     title: "Links — Link Type (Road Class)",
-    expr: ["match", ["get", "link_type_id"],
-      0, "#006BB6",
-      1, "#16a34a",
-      2, "#eab308",
-      3, "#dc2626",
-      4, "#0891b2",
-      5, "#65a30d",
-      6, "#64748b",
-      7, "#3b82f6",
-      8, "#f97316",
-      9, "#9333ea",
-      "#94a3b8"
+    expr: ["case",
+      ["in", "Genomfartsled", ["coalesce", ["get", "link_type_name"], ""]], "#dc2626",
+      ["in", "Störd huvudled", ["coalesce", ["get", "link_type_name"], ""]], "#eab308",
+      ["in", "Huvudled", ["coalesce", ["get", "link_type_name"], ""]], "#f97316",
+      ["in", "Uppsamlingsgata", ["coalesce", ["get", "link_type_name"], ""]], "#16a34a",
+      ["in", "Lokalgata", ["coalesce", ["get", "link_type_name"], ""]], "#0284c7",
+      ["in", "Enkelriktad", ["coalesce", ["get", "link_type_name"], ""]], "#94a3b8",
+      ["match", ["get", "link_type_id"],
+        3, "#dc2626",
+        8, "#f97316",
+        2, "#eab308",
+        1, "#16a34a",
+        0, "#0284c7",
+        "#94a3b8"
+      ]
     ],
     legend: [
-      ["#dc2626", "3: Motorväg (110)"],
-      ["#f97316", "8: 100-väg"],
-      ["#eab308", "2: 90-väg"],
-      ["#16a34a", "1: 70-väg"],
-      ["#006BB6", "0: 50-väg"],
-      ["#64748b", "6/7/9: 30/40/Gångfart"]
+      ["#dc2626", "Genomfartsled (80–110)"],
+      ["#f97316", "Huvudled (40–90)"],
+      ["#eab308", "Störd huvudled (30–70)"],
+      ["#16a34a", "Uppsamlingsgata (30–40)"],
+      ["#0284c7", "Lokalgata (30–60)"],
+      ["#94a3b8", "Enkelriktad / Other"]
     ]
   }
 };
@@ -208,7 +216,7 @@ const WIDTH_STYLES = {
   vol: ["interpolate", ["linear"], ["get", "assigned_vol_prt"], 0, 1.4, 150, 2.8, 450, 4.8, 1000, 7.2, 1800, 9.6],
   tcur: ["interpolate", ["linear"], ["coalesce", ["get", "tcur_prt_min"], 0], 0.1, 1.8, 0.4, 3.2, 1.0, 5.0, 2.5, 7.2, 5.0, 9.4],
   diff_vol: ["interpolate", ["linear"], ["coalesce", ["get", "abs_diff_vol"], 0], 0, 1.2, 25, 3.0, 100, 5.4, 250, 7.6, 500, 9.8],
-  cap: ["interpolate", ["linear"], ["get", "cap_prt"], 900, 2.2, 1800, 3.8, 3600, 6.0],
+  cap: ["interpolate", ["linear"], ["coalesce", ["get", "cap_prt"], 0], 0, 1.4, 300, 2.4, 700, 3.8, 1200, 5.4, 2000, 7.4, 3000, 9.4],
   uniform: 3.0
 };
 
@@ -2221,36 +2229,6 @@ async function queryMatrix() {
   });
 }
 
-async function computeSessionSkims() {
-  if (!state.network) return;
-  const btn = document.getElementById("btn-compute-skims");
-  if (btn) { btn.disabled = true; btn.textContent = "Computing…"; }
-  try {
-    const useTurns = Boolean(state.meta?.has_turns && document.getElementById("ue-use-turns")?.checked !== false);
-    const linkTcur = state.network.links.features.map(f => Number(f.properties.tcur_prt_min));
-    const res = await fetch("api/skims/compute", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        vot_sek_per_h: state.votSekPerHour,
-        use_turns: useTurns,
-        overrides: state.overrides,
-        link_tcur: linkTcur
-      })
-    });
-    const data = await res.json();
-    if (!res.ok) return toast(data.error || "Failed to compute skim matrices", true);
-    storeSessionMatricesFromPayload(data, `VoT ${state.votSekPerHour}`);
-    document.getElementById("matrix-select").value = "SESSION_SKIM_TGEN";
-    await queryMatrix();
-    toast(`Computed OD car skims (tGen, tCur, t0) & alt-mode skim in ${data.elapsed_s} s`);
-  } catch (err) {
-    toast(`Skim error: ${err.message || err}`, true);
-  } finally {
-    if (btn) { btn.disabled = false; btn.textContent = "Compute Car Skims"; }
-  }
-}
-
 async function exportCurrentMatrixCsv() {
   const code = document.getElementById("matrix-select").value;
   if (!code) return;
@@ -2822,14 +2800,15 @@ async function runUserEquilibrium() {
         ueState.lastResult = ev.result || null;
         ueState.hasResult = Boolean(ueState.lastResult);
         ueState.applied = false;
-        if (ueState.lastResult?.session_matrices) {
-          storeSessionMatricesFromPayload(
-            ueState.lastResult.session_matrices,
-            `${ueState.lastResult.matrix_code}, θ=${ev.summary?.theta || theta}`
-          );
-        }
         const isDaily = ueState.lastResult?.matrix_code === "DAILY_COMPOSITE";
         const isElastic = Boolean(ev.summary?.elastic_demand || ev.elastic_demand);
+        if (ueState.lastResult?.session_matrices) {
+          if (!isElastic) delete state.sessionMatrices.SESSION_ADJ_DEMAND;
+          const skimTag = isElastic
+            ? `${ueState.lastResult.matrix_code}, θ=${ev.summary?.theta || theta}`
+            : `${ueState.lastResult.matrix_code}`;
+          storeSessionMatricesFromPayload(ueState.lastResult.session_matrices, skimTag);
+        }
         const label = isDaily
           ? `${isElastic ? "Elastic " : ""}Daily Composite (${ev.iterations} iter)`
           : isElastic
@@ -4061,7 +4040,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.getElementById("btn-matrix-refresh").addEventListener("click", queryMatrix);
   document.getElementById("matrix-select").addEventListener("change", queryMatrix);
-  document.getElementById("btn-compute-skims").addEventListener("click", computeSessionSkims);
   document.getElementById("btn-matrix-export").addEventListener("click", exportCurrentMatrixCsv);
 
   document.getElementById("btn-restore-backups").addEventListener("click", restoreBackups);
