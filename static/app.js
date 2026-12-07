@@ -77,6 +77,40 @@ const COLOR_STYLES = {
       ["#dc2626", "≥ 2,800 veh"]
     ]
   },
+  tcur: {
+    title: "Links — Travel Time tCur (min)",
+    expr: ["interpolate", ["linear"], ["coalesce", ["get", "tcur_prt_min"], 0],
+      0.1, "#16a34a",
+      0.4, "#0284c7",
+      1.0, "#eab308",
+      2.5, "#f97316",
+      5.0, "#dc2626"
+    ],
+    legend: [
+      ["#16a34a", "≤ 0.1 min"],
+      ["#0284c7", "0.4 min"],
+      ["#eab308", "1.0 min"],
+      ["#f97316", "2.5 min"],
+      ["#dc2626", "≥ 5.0 min"]
+    ]
+  },
+  tgen: {
+    title: "Links — Generalized Time tGen = tCur + Toll (min)",
+    expr: ["interpolate", ["linear"], ["coalesce", ["get", "tgen_prt_min"], ["get", "tcur_prt_min"], 0],
+      0.1, "#16a34a",
+      0.4, "#0284c7",
+      1.0, "#eab308",
+      2.5, "#f97316",
+      5.0, "#dc2626"
+    ],
+    legend: [
+      ["#16a34a", "≤ 0.1 min"],
+      ["#0284c7", "0.4 min"],
+      ["#eab308", "1.0 min"],
+      ["#f97316", "2.5 min"],
+      ["#dc2626", "≥ 5.0 min"]
+    ]
+  },
   delay: {
     title: "Links — Congestion Delay (tcur − t0)",
     expr: ["interpolate", ["linear"], ["get", "delay_min"],
@@ -172,6 +206,7 @@ const COLOR_STYLES = {
 
 const WIDTH_STYLES = {
   vol: ["interpolate", ["linear"], ["get", "assigned_vol_prt"], 0, 1.4, 150, 2.8, 450, 4.8, 1000, 7.2, 1800, 9.6],
+  tcur: ["interpolate", ["linear"], ["coalesce", ["get", "tcur_prt_min"], 0], 0.1, 1.8, 0.4, 3.2, 1.0, 5.0, 2.5, 7.2, 5.0, 9.4],
   diff_vol: ["interpolate", ["linear"], ["coalesce", ["get", "abs_diff_vol"], 0], 0, 1.2, 25, 3.0, 100, 5.4, 250, 7.6, 500, 9.8],
   cap: ["interpolate", ["linear"], ["get", "cap_prt"], 900, 2.2, 1800, 3.8, 3600, 6.0],
   uniform: 3.0
@@ -1049,7 +1084,7 @@ function updateMapScenarioBar() {
   txt.title = `Assigned scenario: ${state.assignedScenario}`;
   const pills = [];
   if (state.editedSinceApply) {
-    pills.push(`<span class="msb-pill warn" title="Link tolls or parameters were edited since the last Apply to Map &amp; Exit">Edits pending UE</span>`);
+    pills.push(`<span class="msb-pill warn" style="cursor:pointer;" onclick="openUeModal()" title="Link tolls or parameters were changed since the last Apply to Map &amp; Exit — click to run User Equilibrium">Edits not yet assigned (Run UE)</span>`);
   }
   if (state.baseScenario) {
     pills.push(`<span class="msb-pill base" title="Saved Base Scenario (A): ${state.baseScenario.label}">Base: ${state.baseScenario.label}</span>`);
@@ -1401,7 +1436,7 @@ function renderInspector(feature) {
           </label>
         </div>
         <div class="form-actions">
-          <button type="submit" class="btn primary" style="flex:1">Apply to Session</button>
+          <button type="submit" class="btn primary" style="flex:1">Apply to Scenario</button>
         </div>
       </form>
     `;
@@ -1501,7 +1536,7 @@ function renderInspector(feature) {
           <label class="field"><span>XCoord (RT90 m)</span><input name="x" type="number" step="any" value="${p.x.toFixed(3)}" required /></label>
           <label class="field"><span>YCoord (RT90 m)</span><input name="y" type="number" step="any" value="${p.y.toFixed(3)}" required /></label>
         </div>
-        <div class="form-actions"><button type="submit" class="btn primary" style="flex:1">Apply to Session</button></div>
+        <div class="form-actions"><button type="submit" class="btn primary" style="flex:1">Apply to Scenario</button></div>
       </form>
     `;
 
@@ -1544,7 +1579,7 @@ function renderInspector(feature) {
           <label class="field"><span>t0_PrT (sec)</span><input name="t0_prt_sec" type="number" step="any" value="${p.t0_prt_sec}" required /></label>
         </div>
         <label class="field"><span>CapPrT</span><input name="cap_prt" type="number" step="1" value="${p.cap_prt}" required /></label>
-        <div class="form-actions"><button type="submit" class="btn primary" style="flex:1">Apply to Session</button></div>
+        <div class="form-actions"><button type="submit" class="btn primary" style="flex:1">Apply to Scenario</button></div>
       </form>
     `;
     document.getElementById("edit-conn-form").addEventListener("submit", (e) => {
@@ -1618,7 +1653,7 @@ function renderInspector(feature) {
           <label class="field"><span>XCoord (RT90 m)</span><input name="x" type="number" step="any" value="${p.x.toFixed(3)}" required /></label>
           <label class="field"><span>YCoord (RT90 m)</span><input name="y" type="number" step="any" value="${p.y.toFixed(3)}" required /></label>
         </div>
-        <div class="form-actions"><button type="submit" class="btn primary" style="flex:1">Apply to Session</button></div>
+        <div class="form-actions"><button type="submit" class="btn primary" style="flex:1">Apply to Scenario</button></div>
       </form>
     `;
 
@@ -2905,6 +2940,8 @@ function applyUeAndExit() {
     p.vc_ratio = (p.cap_prt > 0 && p.vdf_c > 0)
       ? Number((p.assigned_vol_prt / (p.vdf_c * p.cap_prt)).toFixed(4))
       : 0;
+    p.applied_toll_sek = Number(p.toll_sek) || 0;
+    p.applied_tgen_prt_min = p.tgen_prt_min;
   }
 
   const conns = state.network.connectors.features;
@@ -2929,12 +2966,13 @@ function applyUeAndExit() {
   state.activeCFactor = Number(res.c_factor || 1.0);
   const isElastic = Boolean(res.summary?.elastic_demand);
   const scenPrefix = isElastic ? "Elastic " : "";
-  const tollTag = (res.summary?.tolled_links || 0) > 0 ? `, ${res.summary.tolled_links} tolls` : "";
+  const tollCount = Number(res.summary?.tolled_links || 0);
+  const tollTag = tollCount > 0 ? `, ${tollCount} tolls` : ", 0 tolls";
   const tagParts = [];
   if (Number(res.c_factor || 1) !== 1) tagParts.push(`c=${res.c_factor}`);
   if (isElastic) tagParts.push(`θ=${res.summary.theta}`);
-  if ((res.summary?.tolled_links || 0) > 0) tagParts.push(`${res.summary.tolled_links} tolls`);
-  const detailTag = tagParts.length ? ` (${tagParts.join(", ")})` : "";
+  tagParts.push(tollCount > 0 ? `${tollCount} tolls` : "0 tolls");
+  const detailTag = ` (${tagParts.join(", ")})`;
   const toastLabel = res.matrix_code === "DAILY_COMPOSITE"
     ? `${scenPrefix}Daily Composite (1.85·FM + 2.95·EM + 8.40·LT${tollTag})`
     : `${scenPrefix}${res.matrix_code}${detailTag}`;
@@ -3037,9 +3075,9 @@ function captureCurrentScenarioSnapshot() {
     kpis,
     link_vol: links.map(f => Number(f.properties.assigned_vol_prt) || 0),
     link_tcur: links.map(f => Number(f.properties.tcur_prt_min) || 0),
-    link_tgen: links.map(f => Number(f.properties.tgen_prt_min ?? f.properties.tcur_prt_min) || 0),
+    link_tgen: links.map(f => Number(f.properties.applied_tgen_prt_min ?? f.properties.tgen_prt_min ?? f.properties.tcur_prt_min) || 0),
     link_vc: links.map(f => Number(f.properties.vc_ratio) || 0),
-    link_toll: links.map(f => Number(f.properties.toll_sek) || 0),
+    link_toll: links.map(f => Number(f.properties.applied_toll_sek ?? f.properties.toll_sek) || 0),
     turn_vol: (state.network.turns || []).map(t => Number(t.vol) || 0),
     session_matrices: state.currentRunMeta?.session_matrices || null
   };
@@ -3155,6 +3193,22 @@ function updateCompareBadges() {
 function saveCurrentAsBaseScenario() {
   if (!state.assignedScenario) {
     return toast("Run and Apply a User Equilibrium assignment first before saving as Base Scenario", true);
+  }
+  if (ueState.hasResult && !ueState.applied) {
+    const ok = confirm(
+      `You have a completed User Equilibrium result that has not been applied to the map yet.\n\n` +
+      `• To save that NEW result as Base, click Cancel, open User Equilibrium, click "Apply to Map & Exit", then click Save Base.\n` +
+      `• Click OK to save the PREVIOUSLY applied assignment ("${state.assignedScenario}") as Base (A).`
+    );
+    if (!ok) return toast('Open User Equilibrium and click "Apply to Map & Exit" first, then click Save Base');
+  } else if (state.editedSinceApply) {
+    const ok = confirm(
+      `You have edited link tolls or attributes since the last User Equilibrium run.\n` +
+      `Last applied assignment: "${state.assignedScenario}"\n\n` +
+      `• To save the NEW edited/tolled network as Base, click Cancel, run User Equilibrium → Apply to Map & Exit, then click Save Base.\n` +
+      `• Click OK only to save the LAST APPLIED assignment (WITHOUT your recent unapplied edits) as Base (A).`
+    );
+    if (!ok) return toast("Run User Equilibrium → Apply to Map & Exit first to include your edits in Base");
   }
   state.baseScenario = captureCurrentScenarioSnapshot();
   recomputeScenarioDiffs();
@@ -3298,7 +3352,7 @@ function renderCompareModal() {
     </tr>
   `).join("");
 
-  // Subset ("City Center") KPIs
+  // Focus Subset KPIs
   const subMode = document.getElementById("cmp-subset-mode")?.value || "tolled";
   const subSet = new Set();
   if (subMode === "selected") {

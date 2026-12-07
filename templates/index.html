@@ -95,7 +95,9 @@
             <button data-set-color="v0">Color Links: Free-Flow Speed (v0)</button>
             <button data-set-color="cap">Color Links: Capacity (cap_prt)</button>
             <button data-set-color="vol">Color Links: Assigned Volume</button>
-            <button data-set-color="delay">Color Links: Congestion Delay</button>
+            <button data-set-color="tcur">Color Links: Travel Time (tCur, min)</button>
+            <button data-set-color="tgen">Color Links: Generalized Time (tGen, min)</button>
+            <button data-set-color="delay">Color Links: Congestion Delay (tCur − t0)</button>
             <button data-set-color="toll">Color Links: Link Toll (p_a SEK)</button>
             <button data-set-color="diff_vol">Color Links: Flow Diff (Δ Vol)</button>
             <button data-set-color="diff_tcur">Color Links: Travel Time Diff (Δ tCur)</button>
@@ -198,6 +200,8 @@
             <option value="v0">Free-Flow Speed (v0 km/h)</option>
             <option value="cap">Link Capacity (cap_prt)</option>
             <option value="vol">Assigned Car Volume</option>
+            <option value="tcur">Travel Time (tCur, min)</option>
+            <option value="tgen">Generalized Time (tGen, min)</option>
             <option value="delay">Congestion Delay (tcur − t0)</option>
             <option value="toll">Link Toll (p_a SEK)</option>
             <option value="diff_vol">Flow Diff (Δ Vol: Curr − Base)</option>
@@ -209,6 +213,7 @@
           <span>Width</span>
           <select id="width-mode">
             <option value="vol" selected>Assigned Volume (Bars)</option>
+            <option value="tcur">Travel Time (tCur Bars)</option>
             <option value="diff_vol">|Δ Volume| (Diff Bars)</option>
             <option value="cap">Link Capacity</option>
             <option value="uniform">Uniform</option>
@@ -776,7 +781,7 @@
           </div>
           <div class="compare-card">
             <div class="compare-card-hdr">
-              <h3>Focus Subset ("City Center")</h3>
+              <h3>Focus Subset</h3>
               <select id="cmp-subset-mode" class="cmp-subset-sel">
                 <option value="selected">Selected Links</option>
                 <option value="tolled">Tolled Links (p_a &gt; 0)</option>
