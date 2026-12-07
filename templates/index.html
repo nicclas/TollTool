@@ -505,6 +505,9 @@
         <button class="btn ghost btn-xs" id="btn-links-clear-sel">Clear Sel</button>
         <button class="btn ghost btn-xs" id="btn-links-clear-all-tolls"
           title="Reset p_a = 0 on every link in the network">Clear All Tolls</button>
+        <button class="btn ghost btn-xs" id="btn-links-import"
+          title="Import a previously exported Links CSV to restore link selection and toll values (p_a)">Import CSV</button>
+        <input type="file" id="links-import-file" accept=".csv,text/csv" class="hidden" />
         <button class="btn ghost btn-xs" id="btn-links-export">Export CSV</button>
       </div>
 
@@ -689,8 +692,9 @@
           <div class="ue-chart-title hidden" id="ue-chart-left-title">Inner Frank–Wolfe UE (UB &amp; LB)</div>
           <svg id="ue-svg" viewBox="0 0 840 135" width="100%" height="135"></svg>
         </div>
-        <div class="ue-chart-panel hidden" id="ue-chart-elastic-panel">
-          <div class="ue-chart-title">Outer Elastic Demand (Logit Eq. 1)</div>
+        <div class="ue-chart-panel hidden" id="ue-chart-elastic-panel"
+          title="Outer fixed-point convergence: compares total car trips fed into UE (Input T(m)) against the trips implied by Logit Eq. (1) from the resulting travel times (Logit Output T̂(m)). Converges when both curves meet.">
+          <div class="ue-chart-title">Outer Demand Fixed Point — Total Car Trips (converges when Input = Logit)</div>
           <svg id="ue-svg-elastic" viewBox="0 0 440 135" width="100%" height="135"></svg>
         </div>
       </div>

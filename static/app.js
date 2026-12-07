@@ -1953,9 +1953,50 @@ function applyBulkTollAction(mode) {
   else toast(`Reset toll p_a = 0 SEK on ${count} selected links`);
 }
 
+function downloadCsvWithPrompt(csvContent, defaultFilename) {
+  const raw = window.prompt("Filename for CSV export:", defaultFilename);
+  if (raw === null) return false;
+  let name = raw.trim().replace(/[<>:"/\\|?*]+/g, "_");
+  if (!name) name = defaultFilename;
+  if (!/\.csv$/i.test(name)) name += ".csv";
+  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  toast(`Exported "${name}"`);
+  return true;
+}
+
+function parseCsvLine(line, sep) {
+  const out = [];
+  let cur = "";
+  let inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (inQ) {
+      if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+      else if (ch === '"') inQ = false;
+      else cur += ch;
+    } else {
+      if (ch === '"') inQ = true;
+      else if (ch === sep) { out.push(cur); cur = ""; }
+      else cur += ch;
+    }
+  }
+  out.push(cur);
+  return out;
+}
+
 function exportLinksCsv() {
   const rows = getFilteredLinks();
   if (!rows.length) return toast("No links to export", true);
+  const mode = document.getElementById("links-filter-mode")?.value || "all";
+  const defaultName = mode === "selected" ? "links_selected_tolls.csv" : mode === "tolled" ? "links_tolled.csv" : "links_all_tolls.csv";
   const header = "link_index,link_id,from_node_id,to_node_id,link_type_id,link_type_name,length_m,v0_prt_kmh,cap_prt,vdf_c,vdf_a,vdf_b,toll_sek,toll_time_min,assigned_vol_prt,vc_ratio,t0_prt_min,tcur_prt_min,tgen_prt_min,toll_revenue_sek\n";
   const body = rows.map(f => {
     const p = f.properties;
@@ -1966,15 +2007,113 @@ function exportLinksCsv() {
     const ltName = String(p.link_type_name || "").replace(/"/g, '""');
     return `${p.link_index},${p.link_id},${p.from_node_id},${p.to_node_id},${p.link_type_id},"${ltName}",${p.length_m},${p.v0_prt_kmh},${p.cap_prt},${p.vdf_c},${p.vdf_a},${p.vdf_b},${toll},${tToll.toFixed(4)},${p.assigned_vol_prt},${p.vc_ratio},${p.t0_prt_min},${p.tcur_prt_min},${tgen.toFixed(4)},${rev.toFixed(2)}`;
   }).join("\n");
-  const blob = new Blob([header + body + "\n"], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "mapnet_links_tolls.csv";
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  downloadCsvWithPrompt(header + body + "\n", defaultName);
+}
+
+async function importLinksCsvFile(file) {
+  if (!file || !state.network) return;
+  try {
+    const text = (await file.text()).replace(/^\uFEFF/, "");
+    const rawLines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+    if (rawLines.length < 2) return toast("CSV file is empty or missing data rows", true);
+
+    const headerLine = rawLines[0];
+    const sep = (headerLine.split(";").length > headerLine.split(",").length) ? ";" : ",";
+    const headers = parseCsvLine(headerLine, sep).map(h => h.trim().toLowerCase());
+    const idxLinkIndex = headers.indexOf("link_index");
+    const idxLinkId = headers.indexOf("link_id");
+    const idxFrom = headers.indexOf("from_node_id");
+    const idxTo = headers.indexOf("to_node_id");
+    const idxToll = headers.indexOf("toll_sek");
+
+    if (idxLinkIndex < 0 && !(idxLinkId >= 0 && idxFrom >= 0 && idxTo >= 0)) {
+      return toast('CSV must contain "link_index" (or "link_id", "from_node_id", "to_node_id")', true);
+    }
+
+    const byIndex = new Map();
+    const byTriple = new Map();
+    for (const f of state.network.links.features) {
+      const p = f.properties;
+      byIndex.set(Number(p.link_index), f);
+      byTriple.set(`${p.link_id}_${p.from_node_id}_${p.to_node_id}`, f);
+    }
+
+    const parseNum = (s) => {
+      if (s == null) return NaN;
+      const cleaned = String(s).trim().replace(/\s+/g, "");
+      if (!cleaned) return NaN;
+      return Number(sep === ";" ? cleaned.replace(",", ".") : cleaned);
+    };
+
+    const matched = [];
+    const seen = new Set();
+    for (let r = 1; r < rawLines.length; r++) {
+      const cols = parseCsvLine(rawLines[r], sep);
+      let feat = null;
+      if (idxLinkIndex >= 0) {
+        const lidx = Math.round(parseNum(cols[idxLinkIndex]));
+        if (Number.isFinite(lidx)) feat = byIndex.get(lidx) || null;
+      }
+      if (!feat && idxLinkId >= 0 && idxFrom >= 0 && idxTo >= 0) {
+        const lid = Math.round(parseNum(cols[idxLinkId]));
+        const fn = Math.round(parseNum(cols[idxFrom]));
+        const tn = Math.round(parseNum(cols[idxTo]));
+        feat = byTriple.get(`${lid}_${fn}_${tn}`) || null;
+      }
+      if (!feat) continue;
+      const lidx = feat.properties.link_index;
+      if (seen.has(lidx)) continue;
+      seen.add(lidx);
+      const tollVal = idxToll >= 0 ? parseNum(cols[idxToll]) : NaN;
+      matched.push({ feat, toll: Number.isFinite(tollVal) && tollVal >= 0 ? tollVal : null });
+    }
+
+    if (!matched.length) {
+      return toast(`No matching network links found in "${file.name}"`, true);
+    }
+
+    const hasTollsInFile = matched.some(m => m.toll !== null);
+    if (hasTollsInFile) {
+      const otherTolled = state.network.links.features.filter(
+        f => (Number(f.properties.toll_sek) || 0) > 0 && !seen.has(f.properties.link_index)
+      );
+      if (otherTolled.length > 0) {
+        const clearOthers = confirm(
+          `There are currently ${otherTolled.length} tolled link(s) outside "${file.name}".\n\n` +
+          `• Click OK to CLEAR those other tolls and use only tolls from "${file.name}".\n` +
+          `• Click Cancel to KEEP existing tolls on other links and merge the imported file.`
+        );
+        if (clearOthers) {
+          for (const f of otherTolled) {
+            updateLinkSessionField(f.properties.link_index, { toll_sek: 0 }, { syncMap: false });
+          }
+        }
+      }
+    }
+
+    state.selectedLinkIndices.clear();
+    let tolledCount = 0;
+    for (const m of matched) {
+      const lidx = m.feat.properties.link_index;
+      state.selectedLinkIndices.add(lidx);
+      if (m.toll !== null) {
+        updateLinkSessionField(lidx, { toll_sek: m.toll }, { syncMap: false });
+        if (m.toll > 0) tolledCount++;
+      }
+    }
+
+    const modeSel = document.getElementById("links-filter-mode");
+    if (modeSel) modeSel.value = "selected";
+    syncMapFromSessionState();
+    syncSelectedMapHighlight();
+    renderLinksTable();
+    toast(
+      `Imported ${matched.length} link${matched.length === 1 ? "" : "s"} from "${file.name}"` +
+      (hasTollsInFile ? ` (${tolledCount} tolled) — run User Equilibrium to recompute flows` : " (selection restored)")
+    );
+  } catch (err) {
+    toast(`CSV import failed: ${err.message || err}`, true);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -2252,15 +2391,7 @@ async function exportCurrentMatrixCsv() {
         lines.push(`${zids[i]},${zids[j]},${v}`);
       }
     }
-    const blob = new Blob([lines.join("\n") + "\n"], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${code.toLowerCase()}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    downloadCsvWithPrompt(lines.join("\n") + "\n", `${code.toLowerCase()}.csv`);
     return;
   }
   const orig = document.getElementById("matrix-origin-filter").value;
@@ -2273,15 +2404,7 @@ async function exportCurrentMatrixCsv() {
   const data = await res.json();
   const lines = ["origin_zone_id,destination_zone_id,value"];
   for (const e of data.entries || []) lines.push(`${e.origin_zone_id},${e.destination_zone_id},${e.value}`);
-  const blob = new Blob([lines.join("\n") + "\n"], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `matrix_${code}.csv`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  downloadCsvWithPrompt(lines.join("\n") + "\n", `matrix_${code}.csv`);
 }
 
 // ---------------------------------------------------------------------------
@@ -2368,7 +2491,20 @@ function drawElasticDemandChart(rows, periodLabel = null) {
   const curPath = rows.map((r, i) => `${i === 0 ? "M" : "L"}${sx(r.outer_iter).toFixed(1)},${sy(r.total_demand).toFixed(1)}`).join(" ");
   const tgtPath = rows.map((r, i) => `${i === 0 ? "M" : "L"}${sx(r.outer_iter).toFixed(1)},${sy(r.target_demand).toFixed(1)}`).join(" ");
   const last = rows[rows.length - 1];
-  const baseY = sy(baseDem).toFixed(1);
+  const baseYNum = sy(baseDem);
+  const baseY = baseYNum.toFixed(1);
+  const endXNum = sx(last.outer_iter);
+  const endYNum = sy(last.target_demand);
+  const endLblY = (endYNum > padT + 28) ? (endYNum - 7) : (endYNum + 13);
+  const showYMax = !Number.isFinite(baseDem) || Math.abs(baseYNum - padT) > 13;
+  const showYMin = !Number.isFinite(baseDem) || Math.abs((H - padB) - baseYNum) > 13;
+  const baseTickLbl = Number.isFinite(baseDem)
+    ? `<line x1="${padL - 3}" y1="${baseY}" x2="${padL}" y2="${baseY}" stroke="#475569" />
+       <text x="${padL - 5}" y="${(baseYNum + 3).toFixed(1)}" fill="#334155" font-size="9.5" font-weight="700" text-anchor="end">${fmtNum(baseDem, 0)}</text>`
+    : "";
+  const endValLbl = Number.isFinite(last.target_demand)
+    ? `<text x="${(endXNum - 6).toFixed(1)}" y="${endLblY.toFixed(1)}" fill="#b45309" font-size="10" font-weight="700" text-anchor="end" paint-order="stroke" stroke="#ffffff" stroke-width="3">${fmtNum(last.target_demand, 0)}</text>`
+    : "";
   const pTag = periodLabel ? `<text x="${padL + 4}" y="${padT + 3}" fill="#14532D" font-size="9.5" font-weight="700">${periodLabel}</text>` : "";
 
   svg.innerHTML = `
@@ -2376,20 +2512,22 @@ function drawElasticDemandChart(rows, periodLabel = null) {
     <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H - padB}" stroke="#94a3b8" />
     <line x1="${padL}" y1="${baseY}" x2="${W - padR}" y2="${baseY}" stroke="#94a3b8" stroke-dasharray="4,3" />
     <path d="${curPath}" fill="none" stroke="#006BB6" stroke-width="2" />
-    <path d="${tgtPath}" fill="none" stroke="#16a34a" stroke-width="1.8" stroke-dasharray="5,3" />
-    <circle cx="${sx(last.outer_iter).toFixed(1)}" cy="${sy(last.total_demand).toFixed(1)}" r="3.2" fill="#006BB6" />
-    <circle cx="${sx(last.outer_iter).toFixed(1)}" cy="${sy(last.target_demand).toFixed(1)}" r="3.2" fill="#16a34a" />
+    <path d="${tgtPath}" fill="none" stroke="#d97706" stroke-width="1.8" stroke-dasharray="5,3" />
+    <circle cx="${endXNum.toFixed(1)}" cy="${sy(last.total_demand).toFixed(1)}" r="3.2" fill="#006BB6" />
+    <circle cx="${endXNum.toFixed(1)}" cy="${endYNum.toFixed(1)}" r="3.2" fill="#d97706" />
     ${pTag}
-    <text x="${padL - 5}" y="${padT + 4}" fill="#475569" font-size="9.5" text-anchor="end">${fmtNum(yMax, 0)}</text>
-    <text x="${padL - 5}" y="${H - padB + 3}" fill="#475569" font-size="9.5" text-anchor="end">${fmtNum(yMin, 0)}</text>
+    ${showYMax ? `<text x="${padL - 5}" y="${padT + 4}" fill="#64748b" font-size="9" text-anchor="end">${fmtNum(yMax, 0)}</text>` : ""}
+    ${showYMin ? `<text x="${padL - 5}" y="${H - padB + 3}" fill="#64748b" font-size="9" text-anchor="end">${fmtNum(yMin, 0)}</text>` : ""}
+    ${baseTickLbl}
+    ${endValLbl}
     <text x="${padL}" y="${H - 6}" fill="#475569" font-size="9.5">Outer 1</text>
     <text x="${W - padR}" y="${H - 6}" fill="#475569" font-size="9.5" text-anchor="end">Outer ${last.outer_iter}</text>
-    <rect x="${W - 224}" y="${padT - 2}" width="10" height="3" fill="#006BB6" />
-    <text x="${W - 210}" y="${padT + 3}" fill="#003A70" font-size="9.5" font-weight="600">Assigned</text>
-    <line x1="${W - 156}" y1="${padT}" x2="${W - 146}" y2="${padT}" stroke="#16a34a" stroke-width="2" stroke-dasharray="3,2" />
-    <text x="${W - 142}" y="${padT + 3}" fill="#15803d" font-size="9.5" font-weight="600">Target</text>
-    <line x1="${W - 96}" y1="${padT}" x2="${W - 86}" y2="${padT}" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="3,2" />
-    <text x="${W - 82}" y="${padT + 3}" fill="#64748b" font-size="9.5">Base</text>
+    <rect x="${W - 294}" y="${padT - 2}" width="10" height="3" fill="#006BB6" />
+    <text x="${W - 280}" y="${padT + 3}" fill="#003A70" font-size="9.5" font-weight="600">UE Input T(m)</text>
+    <line x1="${W - 198}" y1="${padT}" x2="${W - 186}" y2="${padT}" stroke="#d97706" stroke-width="2" stroke-dasharray="3,2" />
+    <text x="${W - 182}" y="${padT + 3}" fill="#b45309" font-size="9.5" font-weight="600">Logit Output T̂(m)</text>
+    <line x1="${W - 84}" y1="${padT}" x2="${W - 72}" y2="${padT}" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="3,2" />
+    <text x="${W - 68}" y="${padT + 3}" fill="#64748b" font-size="9.5">Base T⁰</text>
   `;
 }
 
@@ -3467,15 +3605,7 @@ function exportComparisonCsv() {
     const lt = String(p.link_type_name || "").replace(/"/g, '""');
     return `${p.link_index},${p.link_id},${p.from_node_id},${p.to_node_id},"${lt}",${p.length_m},${bv.toFixed(4)},${cv.toFixed(4)},${dv.toFixed(4)},${pct},${bt.toFixed(4)},${ct.toFixed(4)},${dt.toFixed(4)},${toll},${(toll * cv).toFixed(2)}`;
   }).join("\n");
-  const blob = new Blob([header + body + "\n"], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "mapnet_scenario_comparison.csv";
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  downloadCsvWithPrompt(header + body + "\n", "scenario_comparison.csv");
 }
 
 function exportUeLogCsv() {
@@ -3490,15 +3620,7 @@ function exportUeLogCsv() {
         ? `${r.period_key || ""},${r.outer_iter},${r.total_demand},${r.target_demand},${r.base_demand},${r.demand_change_pct},${r.car_share_pct},${r.mean_tgen_min},${r.toll_revenue_sek},${r.max_cell_diff},${r.rel_l1_diff},${r.inner_iters},${r.elapsed_s}`
         : `${r.outer_iter},${r.total_demand},${r.target_demand},${r.base_demand},${r.demand_change_pct},${r.car_share_pct},${r.mean_tgen_min},${r.toll_revenue_sek},${r.max_cell_diff},${r.rel_l1_diff},${r.inner_iters},${r.elapsed_s}`)
       .join("\n");
-    const blob = new Blob([header + body + "\n"], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `ue_elastic_${mat}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    downloadCsvWithPrompt(header + body + "\n", `ue_elastic_${mat}.csv`);
     return;
   }
   if (!ueState.rows.length) return;
@@ -3511,15 +3633,7 @@ function exportUeLogCsv() {
       ? `${r.period_key || ""},${r.iter},${r.ub},${r.lb},${r.rel_err},${r.alpha},${r.backtracks},${r.elapsed_s}`
       : `${r.iter},${r.ub},${r.lb},${r.rel_err},${r.alpha},${r.backtracks},${r.elapsed_s}`)
     .join("\n");
-  const blob = new Blob([header + body + "\n"], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `ue_frank_wolfe_${mat}.csv`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  downloadCsvWithPrompt(header + body + "\n", `ue_frank_wolfe_${mat}.csv`);
 }
 
 // ---------------------------------------------------------------------------
@@ -3904,6 +4018,14 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("btn-links-clear-all-tolls").addEventListener("click", () => applyBulkTollAction("clear_all"));
   document.getElementById("btn-links-add-opp").addEventListener("click", addOppositeDirectionsToSelection);
   document.getElementById("btn-links-clear-sel").addEventListener("click", clearLinkSelection);
+  document.getElementById("btn-links-import").addEventListener("click", () => {
+    const inp = document.getElementById("links-import-file");
+    if (inp) { inp.value = ""; inp.click(); }
+  });
+  document.getElementById("links-import-file").addEventListener("change", (e) => {
+    const file = e.target.files?.[0];
+    if (file) importLinksCsvFile(file);
+  });
   document.getElementById("btn-links-export").addEventListener("click", exportLinksCsv);
   document.getElementById("btn-links-select-vis").addEventListener("click", () => {
     for (const f of getFilteredLinks()) state.selectedLinkIndices.add(f.properties.link_index);

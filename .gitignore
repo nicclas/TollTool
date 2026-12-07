@@ -10,6 +10,9 @@ output2026/
 .env.*
 !.env.example
 
+# Local course instruction drafts containing student login credentials
+docs/TNK118_CE2_*.md
+
 # Python & OS clutter
 __pycache__/
 *.py[cod]
