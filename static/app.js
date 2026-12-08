@@ -607,6 +607,7 @@ function syncMapFromSessionState() {
   if (map.getSource("connectors")) map.getSource("connectors").setData(state.network.connectors);
   updateDynamicVolumeScales();
   updateTollCounters();
+  syncLayerVisibility();
   if (map.getLayer("links-line")) {
     map.setPaintProperty("links-line", "line-width", WIDTH_STYLES[state.widthMode]);
     map.setPaintProperty("links-line", "line-color", COLOR_STYLES[state.colorMode].expr);
@@ -661,6 +662,7 @@ async function loadAllData() {
 
   updateDynamicVolumeScales();
   updateTollCounters();
+  syncLayerVisibility();
   populateMatrixSelect();
   renderLegend();
 }
@@ -750,22 +752,6 @@ function addNetworkLayers() {
     }
   });
 
-  // Dashed purple stripe ON TOP of flow bars for tolled links (p_a > 0) so it stays visible at any volume
-  map.addLayer({
-    id: "links-toll-halo",
-    type: "line",
-    source: "links",
-    filter: [">", ["coalesce", ["get", "toll_sek"], 0], 0],
-    layout: { "line-cap": "butt", "line-join": "round" },
-    paint: {
-      "line-color": "#7e22ce",
-      "line-width": ["interpolate", ["linear"], ["zoom"], 10, 2.2, 13, 3.0, 16, 4.0],
-      "line-dasharray": [2.2, 1.8],
-      "line-offset": ["interpolate", ["linear"], ["zoom"], 10, 1.5, 13, 3.2, 16, 5.5],
-      "line-opacity": 0.95
-    }
-  });
-
   // Direction arrows along links (locally rendered Canvas icon)
   map.addLayer({
     id: "links-arrows",
@@ -845,32 +831,6 @@ function addNetworkLayers() {
     }
   });
 
-  // Toll price labels ("20 SEK") centered along tolled links
-  map.addLayer({
-    id: "links-toll-labels",
-    type: "symbol",
-    source: "links",
-    filter: [">", ["coalesce", ["get", "toll_sek"], 0], 0],
-    layout: {
-      visibility: document.getElementById("lyr-tolls")?.checked ? "visible" : "none",
-      "symbol-placement": "line-center",
-      "text-font": ["Noto Sans Regular"],
-      "text-field": [
-        "concat",
-        ["to-string", ["/", ["round", ["*", ["get", "toll_sek"], 10]], 10]],
-        " SEK"
-      ],
-      "text-size": 11,
-      "text-offset": [0, -1.0],
-      "text-allow-overlap": false
-    },
-    paint: {
-      "text-color": "#6b21a8",
-      "text-halo-color": "#ffffff",
-      "text-halo-width": 2.0
-    }
-  });
-
   // Selection highlight (Visum cyan/gold marking)
   map.addLayer({
     id: "selected-line",
@@ -897,10 +857,53 @@ function addNetworkLayers() {
     }
   });
 
+  // High-contrast black dashed stripe ON TOP of flow bars AND selection highlight for tolled links (p_a > 0)
+  map.addLayer({
+    id: "links-toll-halo",
+    type: "line",
+    source: "links",
+    filter: [">", ["coalesce", ["get", "toll_sek"], 0], 0],
+    layout: { "line-cap": "butt", "line-join": "round" },
+    paint: {
+      "line-color": "#111827",
+      "line-width": ["interpolate", ["linear"], ["zoom"], 10, 2.8, 13, 3.8, 16, 5.0],
+      "line-dasharray": [2.2, 1.6],
+      "line-offset": ["interpolate", ["linear"], ["zoom"], 10, 1.5, 13, 3.2, 16, 5.5],
+      "line-opacity": 1.0
+    }
+  });
+
+  // Toll price labels ("20 SEK") centered along tolled links (always on top)
+  map.addLayer({
+    id: "links-toll-labels",
+    type: "symbol",
+    source: "links",
+    filter: [">", ["coalesce", ["get", "toll_sek"], 0], 0],
+    layout: {
+      visibility: document.getElementById("lyr-tolls")?.checked ? "visible" : "none",
+      "symbol-placement": "line-center",
+      "text-font": ["Noto Sans Regular"],
+      "text-field": [
+        "concat",
+        ["to-string", ["/", ["round", ["*", ["get", "toll_sek"], 10]], 10]],
+        " SEK"
+      ],
+      "text-size": 11,
+      "text-offset": [0, -1.0],
+      "text-allow-overlap": false
+    },
+    paint: {
+      "text-color": "#111827",
+      "text-halo-color": "#ffffff",
+      "text-halo-width": 2.2
+    }
+  });
+
   syncLayerVisibility();
 }
 
 function syncLayerVisibility() {
+  if (!map) return;
   const mapPairs = [
     ["lyr-links", "links-line"],
     ["lyr-arrows", "links-arrows"],
