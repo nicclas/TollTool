@@ -1424,6 +1424,13 @@ code { font-family: var(--mono); font-size: 11px; color: var(--ptv-blue); backgr
   gap: 12px;
 }
 .compare-stale-warn strong { color: #78350F; }
+.about-modal { width: 520px; max-width: 94vw; }
+.about-body { padding: 14px 16px; font-size: 12.5px; line-height: 1.55; color: var(--text); }
+.about-body p { margin: 0 0 10px; }
+.about-meta td { text-align: left !important; font-family: inherit !important; font-weight: 500 !important; }
+.about-meta a { color: var(--ptv-blue); text-decoration: none; }
+.about-meta a:hover { text-decoration: underline; }
+.about-footer { display: flex; justify-content: flex-end; margin-top: 10px; }
 .compare-kpi-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;

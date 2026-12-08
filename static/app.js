@@ -644,9 +644,6 @@ async function loadAllData() {
   document.getElementById("stats-badge").textContent =
     `${state.network.nodes.features.length} Nodes · ${state.network.links.features.length} Links · ${state.network.zones.features.length} Zones`;
   const crsName = state.meta?.metadata?.crs_name || "RT90_25_gon_W";
-  const srcFile = state.meta?.metadata?.source_file || "CE2Nrk.ver";
-  const brandFile = document.querySelector(".brand-file");
-  if (brandFile) brandFile.textContent = `— ${srcFile}`;
   const tabMeta = document.querySelector(".tab-meta");
   if (tabMeta) tabMeta.textContent = `CRS: ${crsName} · Norrköping`;
   const sbCrs = document.querySelector("#statusbar .sb-cell:last-child");
@@ -3936,6 +3933,7 @@ document.addEventListener("DOMContentLoaded", () => {
       else if (act === "open-matrices") { openModal("modal-matrices"); queryMatrix(); }
       else if (act === "open-ue") openUeModal();
       else if (act === "open-compare") openCompareModal();
+      else if (act === "open-about") openModal("modal-about");
       else if (act === "restore-backups") restoreBackups();
       else if (act === "bookmark-view") addViewBookmark();
       else if (act === "bookmark-selected") addSelectedBookmark();

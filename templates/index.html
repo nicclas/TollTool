@@ -24,7 +24,6 @@
           </svg>
         </span>
         <span class="brand-title">TollTool</span>
-        <span class="brand-file"></span>
       </div>
 
       <nav class="menu-items" aria-label="Main menu">
@@ -109,6 +108,9 @@
             <button data-set-basemap="dark">Background: CartoDB Dark Matter</button>
             <button data-set-basemap="osm">Background: OpenStreetMap</button>
           </div>
+        </div>
+        <div class="menu-group">
+          <button class="menu-btn" data-action="open-about">About</button>
         </div>
       </nav>
 
@@ -838,6 +840,42 @@
             </thead>
             <tbody id="cmp-links-tbody"></tbody>
           </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- About TollTool Dialog -->
+  <div id="modal-about" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card about-modal">
+      <div class="modal-header">
+        <div>
+          <h2>About TollTool</h2>
+          <div class="subtitle">Interactive Traffic Assignment &amp; Congestion Pricing Tool</div>
+        </div>
+        <button class="btn-icon" data-close="modal-about">&times;</button>
+      </div>
+      <div class="about-body">
+        <p>
+          <strong>TollTool</strong> is an interactive web-based transport modelling tool for evaluating road user
+          charges and congestion pricing in urban road networks. It combines a Wardrop User Equilibrium solver
+          (Frank–Wolfe with Armijo line search) and a pivot-calibrated binary Logit elastic demand model to analyze
+          link-based portal tolls, kilometer-based zone charges, route diversion, travel times, turning movements,
+          and toll revenues.
+        </p>
+        <table class="qv-table about-meta">
+          <tr><th>Author</th><td>Clas Rydergren, ITN — Linköping University</td></tr>
+          <tr><th>Contact</th><td><a href="mailto:clas.rydergren@liu.se">clas.rydergren@liu.se</a></td></tr>
+          <tr><th>Homepage</th><td><a href="https://www.itn.liu.se/~clary35/" target="_blank" rel="noopener">itn.liu.se/~clary35</a></td></tr>
+          <tr><th>Source</th><td><a href="https://github.com/nicclas/TollTool" target="_blank" rel="noopener">github.com/nicclas/TollTool</a></td></tr>
+          <tr><th>Copyright</th><td>&copy; 2026 Clas Rydergren</td></tr>
+        </table>
+        <p class="hint">
+          Built for teaching and research (TNK118 Transport Demand Forecasting). The included Norrköping network is
+          adjusted educational data only. All edits, tolls, and assignments stay strictly in your browser session.
+        </p>
+        <div class="about-footer">
+          <button class="btn primary btn-sm" data-close="modal-about">Close</button>
         </div>
       </div>
     </div>
