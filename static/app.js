@@ -3976,23 +3976,23 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("desire-banner").classList.add("hidden");
   });
 
-  document.getElementById("btn-open-links").addEventListener("click", () => openLinksModal(false));
-  document.getElementById("btn-save-base").addEventListener("click", saveCurrentAsBaseScenario);
-  document.getElementById("btn-open-compare").addEventListener("click", openCompareModal);
-  document.getElementById("btn-cmp-save-base").addEventListener("click", saveCurrentAsBaseScenario);
-  document.getElementById("btn-cmp-show-vol").addEventListener("click", () => showMapDiffMode("diff_vol"));
-  document.getElementById("btn-cmp-show-tcur").addEventListener("click", () => showMapDiffMode("diff_tcur"));
-  document.getElementById("btn-cmp-export").addEventListener("click", exportComparisonCsv);
-  document.getElementById("btn-cmp-clear-base").addEventListener("click", clearBaseScenario);
-  document.getElementById("btn-cmp-map-vol").addEventListener("click", () => showMapDiffMode("diff_vol"));
-  document.getElementById("btn-cmp-map-time").addEventListener("click", () => showMapDiffMode("diff_tcur"));
-  document.getElementById("btn-cmp-map-summary").addEventListener("click", openCompareModal);
-  document.getElementById("btn-cmp-map-exit").addEventListener("click", exitMapDiffMode);
-  document.getElementById("cmp-subset-mode").addEventListener("change", renderCompareModal);
-  document.getElementById("cmp-sort-by").addEventListener("change", renderCompareModal);
-  document.getElementById("cmp-link-search").addEventListener("input", renderCompareModal);
-  document.getElementById("cmp-changed-only").addEventListener("change", renderCompareModal);
-  document.getElementById("cmp-links-tbody").addEventListener("click", (e) => {
+  document.getElementById("btn-open-links")?.addEventListener("click", () => openLinksModal(false));
+  document.getElementById("btn-save-base")?.addEventListener("click", saveCurrentAsBaseScenario);
+  document.getElementById("btn-open-compare")?.addEventListener("click", openCompareModal);
+  document.getElementById("btn-cmp-save-base")?.addEventListener("click", saveCurrentAsBaseScenario);
+  document.getElementById("btn-cmp-show-vol")?.addEventListener("click", () => showMapDiffMode("diff_vol"));
+  document.getElementById("btn-cmp-show-tcur")?.addEventListener("click", () => showMapDiffMode("diff_tcur"));
+  document.getElementById("btn-cmp-export")?.addEventListener("click", exportComparisonCsv);
+  document.getElementById("btn-cmp-clear-base")?.addEventListener("click", clearBaseScenario);
+  document.getElementById("btn-cmp-map-vol")?.addEventListener("click", () => showMapDiffMode("diff_vol"));
+  document.getElementById("btn-cmp-map-time")?.addEventListener("click", () => showMapDiffMode("diff_tcur"));
+  document.getElementById("btn-cmp-map-summary")?.addEventListener("click", openCompareModal);
+  document.getElementById("btn-cmp-map-exit")?.addEventListener("click", exitMapDiffMode);
+  document.getElementById("cmp-subset-mode")?.addEventListener("change", renderCompareModal);
+  document.getElementById("cmp-sort-by")?.addEventListener("change", renderCompareModal);
+  document.getElementById("cmp-link-search")?.addEventListener("input", renderCompareModal);
+  document.getElementById("cmp-changed-only")?.addEventListener("change", renderCompareModal);
+  document.getElementById("cmp-links-tbody")?.addEventListener("click", (e) => {
     const locBtn = e.target.closest("[data-cmp-locate]");
     if (locBtn) {
       const feat = getLinkByIndex(Number(locBtn.dataset.cmpLocate));
@@ -4002,37 +4002,37 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
   });
-  document.getElementById("btn-sel-edit-links").addEventListener("click", () => openLinksModal(true));
-  document.getElementById("btn-sel-add-opp").addEventListener("click", addOppositeDirectionsToSelection);
-  document.getElementById("btn-sel-clear").addEventListener("click", clearLinkSelection);
+  document.getElementById("btn-sel-edit-links")?.addEventListener("click", () => openLinksModal(true));
+  document.getElementById("btn-sel-add-opp")?.addEventListener("click", addOppositeDirectionsToSelection);
+  document.getElementById("btn-sel-clear")?.addEventListener("click", clearLinkSelection);
 
-  document.getElementById("links-vot").addEventListener("change", (e) => syncGlobalVoT(e.target.value, "links-vot"));
-  document.getElementById("ue-vot").addEventListener("change", (e) => syncGlobalVoT(e.target.value, "ue-vot"));
-  document.getElementById("links-filter-mode").addEventListener("change", renderLinksTable);
-  document.getElementById("links-filter-type").addEventListener("change", renderLinksTable);
-  document.getElementById("links-search").addEventListener("input", renderLinksTable);
+  document.getElementById("links-vot")?.addEventListener("change", (e) => syncGlobalVoT(e.target.value, "links-vot"));
+  document.getElementById("ue-vot")?.addEventListener("change", (e) => syncGlobalVoT(e.target.value, "ue-vot"));
+  document.getElementById("links-filter-mode")?.addEventListener("change", renderLinksTable);
+  document.getElementById("links-filter-type")?.addEventListener("change", renderLinksTable);
+  document.getElementById("links-search")?.addEventListener("input", renderLinksTable);
 
-  document.getElementById("btn-bulk-set-toll").addEventListener("click", () => applyBulkTollAction("fixed"));
-  document.getElementById("btn-bulk-set-km").addEventListener("click", () => applyBulkTollAction("km"));
-  document.getElementById("btn-bulk-zero-toll").addEventListener("click", () => applyBulkTollAction("zero"));
-  document.getElementById("btn-links-clear-all-tolls").addEventListener("click", () => applyBulkTollAction("clear_all"));
-  document.getElementById("btn-links-add-opp").addEventListener("click", addOppositeDirectionsToSelection);
-  document.getElementById("btn-links-clear-sel").addEventListener("click", clearLinkSelection);
-  document.getElementById("btn-links-import").addEventListener("click", () => {
+  document.getElementById("btn-bulk-set-toll")?.addEventListener("click", () => applyBulkTollAction("fixed"));
+  document.getElementById("btn-bulk-set-km")?.addEventListener("click", () => applyBulkTollAction("km"));
+  document.getElementById("btn-bulk-zero-toll")?.addEventListener("click", () => applyBulkTollAction("zero"));
+  document.getElementById("btn-links-clear-all-tolls")?.addEventListener("click", () => applyBulkTollAction("clear_all"));
+  document.getElementById("btn-links-add-opp")?.addEventListener("click", addOppositeDirectionsToSelection);
+  document.getElementById("btn-links-clear-sel")?.addEventListener("click", clearLinkSelection);
+  document.getElementById("btn-links-import")?.addEventListener("click", () => {
     const inp = document.getElementById("links-import-file");
     if (inp) { inp.value = ""; inp.click(); }
   });
-  document.getElementById("links-import-file").addEventListener("change", (e) => {
+  document.getElementById("links-import-file")?.addEventListener("change", (e) => {
     const file = e.target.files?.[0];
     if (file) importLinksCsvFile(file);
   });
-  document.getElementById("btn-links-export").addEventListener("click", exportLinksCsv);
-  document.getElementById("btn-links-select-vis").addEventListener("click", () => {
+  document.getElementById("btn-links-export")?.addEventListener("click", exportLinksCsv);
+  document.getElementById("btn-links-select-vis")?.addEventListener("click", () => {
     for (const f of getFilteredLinks()) state.selectedLinkIndices.add(f.properties.link_index);
     syncSelectedMapHighlight();
     renderLinksTable();
   });
-  document.getElementById("links-check-all").addEventListener("change", (e) => {
+  document.getElementById("links-check-all")?.addEventListener("change", (e) => {
     const checked = e.target.checked;
     for (const f of getFilteredLinks()) {
       if (checked) state.selectedLinkIndices.add(f.properties.link_index);
@@ -4137,34 +4137,31 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  document.getElementById("btn-open-matrices").addEventListener("click", () => {
+  document.getElementById("btn-open-matrices")?.addEventListener("click", () => {
     openModal("modal-matrices");
     queryMatrix();
   });
-  document.getElementById("btn-open-ue").addEventListener("click", openUeModal);
-  const cmpOpenUeBtn = document.getElementById("btn-cmp-open-ue");
-  if (cmpOpenUeBtn) {
-    cmpOpenUeBtn.addEventListener("click", () => {
-      closeModal("modal-compare");
-      openUeModal();
-    });
-  }
-  document.getElementById("btn-ue-close").addEventListener("click", closeUeModal);
-  document.getElementById("ue-matrix").addEventListener("change", syncUeDefaultCFactor);
-  document.getElementById("ue-include-trucks").addEventListener("change", syncUeTruckControl);
-  document.getElementById("ue-elastic").addEventListener("change", syncUeElasticControls);
-  document.getElementById("btn-ue-run").addEventListener("click", runUserEquilibrium);
-  document.getElementById("btn-ue-stop").addEventListener("click", () => {
+  document.getElementById("btn-open-ue")?.addEventListener("click", openUeModal);
+  document.getElementById("btn-cmp-open-ue")?.addEventListener("click", () => {
+    closeModal("modal-compare");
+    openUeModal();
+  });
+  document.getElementById("btn-ue-close")?.addEventListener("click", closeUeModal);
+  document.getElementById("ue-matrix")?.addEventListener("change", syncUeDefaultCFactor);
+  document.getElementById("ue-include-trucks")?.addEventListener("change", syncUeTruckControl);
+  document.getElementById("ue-elastic")?.addEventListener("change", syncUeElasticControls);
+  document.getElementById("btn-ue-run")?.addEventListener("click", runUserEquilibrium);
+  document.getElementById("btn-ue-stop")?.addEventListener("click", () => {
     if (ueState.abortCtrl) ueState.abortCtrl.abort();
   });
-  document.getElementById("btn-ue-apply").addEventListener("click", applyUeAndExit);
-  document.getElementById("btn-ue-export").addEventListener("click", exportUeLogCsv);
+  document.getElementById("btn-ue-apply")?.addEventListener("click", applyUeAndExit);
+  document.getElementById("btn-ue-export")?.addEventListener("click", exportUeLogCsv);
 
-  document.getElementById("btn-matrix-refresh").addEventListener("click", queryMatrix);
-  document.getElementById("matrix-select").addEventListener("change", queryMatrix);
-  document.getElementById("btn-matrix-export").addEventListener("click", exportCurrentMatrixCsv);
+  document.getElementById("btn-matrix-refresh")?.addEventListener("click", queryMatrix);
+  document.getElementById("matrix-select")?.addEventListener("change", queryMatrix);
+  document.getElementById("btn-matrix-export")?.addEventListener("click", exportCurrentMatrixCsv);
 
-  document.getElementById("btn-restore-backups").addEventListener("click", restoreBackups);
+  document.getElementById("btn-restore-backups")?.addEventListener("click", restoreBackups);
 
   document.querySelectorAll("[data-close]").forEach(btn => {
     btn.addEventListener("click", () => closeModal(btn.dataset.close));

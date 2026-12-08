@@ -94,6 +94,7 @@ app = Flask(
     template_folder=str(BASE_DIR / "templates"),
     static_folder=str(BASE_DIR / "static"),
 )
+app.config["TEMPLATES_AUTO_RELOAD"] = True
 
 def _build_transformers() -> tuple[Transformer, Transformer]:
     """Auto-detect source CRS from output/metadata.csv (RT90 EPSG:3021 or SWEREF99 EPSG:3006)."""
@@ -288,7 +289,16 @@ def _write_matrix_both(meta_row: dict[str, str], zone_ids: list[int], values: li
 
 @app.route("/")
 def index():
-    return render_template("index.html", basemaps=_build_basemaps())
+    try:
+        asset_v = int(
+            max(
+                (BASE_DIR / "static" / "app.js").stat().st_mtime,
+                (BASE_DIR / "static" / "style.css").stat().st_mtime,
+            )
+        )
+    except OSError:
+        asset_v = 1
+    return render_template("index.html", basemaps=_build_basemaps(), asset_v=asset_v)
 
 
 # ---------------------------------------------------------------------------
