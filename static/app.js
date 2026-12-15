@@ -2014,10 +2014,13 @@ async function importLinksCsvFile(file) {
   if (!file || !state.network) return;
   try {
     const text = (await file.text()).replace(/^\uFEFF/, "");
-    const rawLines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
-    if (rawLines.length < 2) return toast("CSV file is empty or missing data rows", true);
+    const rawLines = text.split(/\r?\n/);
+    const headerIndex = rawLines.findIndex(line => line.trim());
+    if (headerIndex < 0 || !rawLines.slice(headerIndex + 1).some(line => line.trim())) {
+      return toast("CSV file is empty or missing data rows", true);
+    }
 
-    const headerLine = rawLines[0];
+    const headerLine = rawLines[headerIndex];
     const sep = (headerLine.split(";").length > headerLine.split(",").length) ? ";" : ",";
     const headers = parseCsvLine(headerLine, sep).map(h => h.trim().toLowerCase());
     const idxLinkIndex = headers.indexOf("link_index");
@@ -2025,8 +2028,10 @@ async function importLinksCsvFile(file) {
     const idxFrom = headers.indexOf("from_node_id");
     const idxTo = headers.indexOf("to_node_id");
     const idxToll = headers.indexOf("toll_sek");
+    const tripleColumns = [idxLinkId, idxFrom, idxTo];
+    const hasTripleColumns = tripleColumns.every(index => index >= 0);
 
-    if (idxLinkIndex < 0 && !(idxLinkId >= 0 && idxFrom >= 0 && idxTo >= 0)) {
+    if (idxLinkIndex < 0 && !hasTripleColumns) {
       return toast('CSV must contain "link_index" (or "link_id", "from_node_id", "to_node_id")', true);
     }
 
@@ -2047,19 +2052,29 @@ async function importLinksCsvFile(file) {
 
     const matched = [];
     const seen = new Set();
-    for (let r = 1; r < rawLines.length; r++) {
+    for (let r = headerIndex + 1; r < rawLines.length; r++) {
+      if (!rawLines[r].trim()) continue;
       const cols = parseCsvLine(rawLines[r], sep);
-      let feat = null;
-      if (idxLinkIndex >= 0) {
-        const lidx = Math.round(parseNum(cols[idxLinkIndex]));
-        if (Number.isFinite(lidx)) feat = byIndex.get(lidx) || null;
+      const indexCell = cols[idxLinkIndex]?.trim();
+      const tripleCells = hasTripleColumns ? tripleColumns.map(index => cols[index]?.trim()) : [];
+      const hasIndex = Boolean(indexCell);
+      const hasTriple = tripleCells.some(Boolean);
+      const linkIndex = parseNum(indexCell);
+      const triple = tripleCells.map(parseNum);
+      if (hasIndex && !Number.isSafeInteger(linkIndex)) {
+        return toast(`CSV row ${r + 1}: link_index must be an integer`, true);
       }
-      if (!feat && idxLinkId >= 0 && idxFrom >= 0 && idxTo >= 0) {
-        const lid = Math.round(parseNum(cols[idxLinkId]));
-        const fn = Math.round(parseNum(cols[idxFrom]));
-        const tn = Math.round(parseNum(cols[idxTo]));
-        feat = byTriple.get(`${lid}_${fn}_${tn}`) || null;
+      if (hasTriple && !triple.every(Number.isSafeInteger)) {
+        return toast(`CSV row ${r + 1}: link_id, from_node_id and to_node_id must all be integers`, true);
       }
+
+      const indexMatch = hasIndex ? byIndex.get(linkIndex) : undefined;
+      const tripleMatch = hasTriple ? byTriple.get(triple.join("_")) : undefined;
+      if (hasIndex && hasTriple && indexMatch !== tripleMatch) {
+        return toast(`CSV row ${r + 1}: link_index conflicts with link_id, from_node_id and to_node_id`, true);
+      }
+
+      const feat = indexMatch || tripleMatch;
       if (!feat) continue;
       const lidx = feat.properties.link_index;
       if (seen.has(lidx)) continue;
@@ -2371,13 +2386,13 @@ async function queryMatrix() {
 async function exportCurrentMatrixCsv() {
   const code = document.getElementById("matrix-select").value;
   if (!code) return;
+  const orig = document.getElementById("matrix-origin-filter").value;
+  const dest = document.getElementById("matrix-dest-filter").value;
+  const nz = document.getElementById("matrix-nonzero").checked;
   const sessMat = state.sessionMatrices[code];
   if (sessMat) {
     const zids = sessMat.zone_ids;
     const vals = sessMat.values;
-    const orig = document.getElementById("matrix-origin-filter").value;
-    const dest = document.getElementById("matrix-dest-filter").value;
-    const nz = document.getElementById("matrix-nonzero").checked;
     const origNum = orig ? Number(orig) : null;
     const destNum = dest ? Number(dest) : null;
     const lines = ["origin_zone_id,destination_zone_id,value"];
@@ -2394,17 +2409,16 @@ async function exportCurrentMatrixCsv() {
     downloadCsvWithPrompt(lines.join("\n") + "\n", `${code.toLowerCase()}.csv`);
     return;
   }
-  const orig = document.getElementById("matrix-origin-filter").value;
-  const dest = document.getElementById("matrix-dest-filter").value;
-  const nz = document.getElementById("matrix-nonzero").checked ? "1" : "0";
-  const qs = new URLSearchParams({ nonzero: nz, limit: "60000" });
+  const qs = new URLSearchParams({ nonzero: nz ? "1" : "0" });
   if (orig) qs.set("origin", orig);
   if (dest) qs.set("dest", dest);
-  const res = await fetch(`api/matrices/${encodeURIComponent(code)}?${qs.toString()}`);
-  const data = await res.json();
-  const lines = ["origin_zone_id,destination_zone_id,value"];
-  for (const e of data.entries || []) lines.push(`${e.origin_zone_id},${e.destination_zone_id},${e.value}`);
-  downloadCsvWithPrompt(lines.join("\n") + "\n", `matrix_${code}.csv`);
+  try {
+    const res = await fetch(`api/matrices/${encodeURIComponent(code)}/export?${qs.toString()}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    downloadCsvWithPrompt(await res.text(), `matrix_${code}.csv`);
+  } catch (err) {
+    toast(`Matrix export failed: ${err.message || err}`, true);
+  }
 }
 
 // ---------------------------------------------------------------------------

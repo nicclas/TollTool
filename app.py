@@ -18,7 +18,10 @@ import os
 import shutil
 import tempfile
 import uuid
+from collections.abc import Iterator
 from datetime import datetime
+from io import StringIO
+from operator import itemgetter
 from pathlib import Path
 from typing import Any
 
@@ -95,6 +98,16 @@ app = Flask(
     static_folder=str(BASE_DIR / "static"),
 )
 app.config["TEMPLATES_AUTO_RELOAD"] = True
+
+
+@app.before_request
+def enforce_read_only_server():
+    if request.endpoint is None or request.method in {"GET", "HEAD", "OPTIONS"}:
+        return None
+    if request.method == "POST" and request.endpoint in {"api_ue_run", "api_compute_skims"}:
+        return None
+    return jsonify({"error": "Server data is read-only"}), 403
+
 
 def _build_transformers() -> tuple[Transformer, Transformer]:
     """Auto-detect source CRS from output/metadata.csv (RT90 EPSG:3021 or SWEREF99 EPSG:3006)."""
@@ -233,6 +246,23 @@ def _read_wide_matrix(path: Path) -> tuple[list[int], list[list[float]]]:
     zone_ids = [int(x) for x in raw[0][1:]]
     values = [[float(x) for x in r[1:]] for r in raw[1:]]
     return zone_ids, values
+
+
+def _filtered_matrix_cells(
+    zone_ids: list[int], values: list[list[float]]
+) -> Iterator[tuple[int, int, float]]:
+    origin_filter = request.args.get("origin", type=int)
+    dest_filter = request.args.get("dest", type=int)
+    nonzero_only = request.args.get("nonzero", default="0") == "1"
+    for i, oz in enumerate(zone_ids):
+        if origin_filter is not None and oz != origin_filter:
+            continue
+        for j, dz in enumerate(zone_ids):
+            if dest_filter is not None and dz != dest_filter:
+                continue
+            val = values[i][j]
+            if not nonzero_only or val != 0.0:
+                yield oz, dz, val
 
 
 def _write_matrix_both(meta_row: dict[str, str], zone_ids: list[int], values: list[list[float]]) -> None:
@@ -554,30 +584,18 @@ def api_matrix_get(code: str):
     zone_names = {int(z["zone_id"]): z["name"] for z in zone_rows}
     zone_ids, values = _read_wide_matrix(DATA_DIR / meta_row["wide_csv"])
 
-    origin_filter = request.args.get("origin", type=int)
-    dest_filter = request.args.get("dest", type=int)
-    nonzero_only = request.args.get("nonzero", default="0") == "1"
     limit = min(request.args.get("limit", default=500, type=int), 5000)
 
-    entries = []
-    for i, oz in enumerate(zone_ids):
-        if origin_filter is not None and oz != origin_filter:
-            continue
-        for j, dz in enumerate(zone_ids):
-            if dest_filter is not None and dz != dest_filter:
-                continue
-            val = values[i][j]
-            if nonzero_only and val == 0.0:
-                continue
-            entries.append(
-                {
-                    "origin_zone_id": oz,
-                    "origin_name": zone_names.get(oz, ""),
-                    "destination_zone_id": dz,
-                    "destination_name": zone_names.get(dz, ""),
-                    "value": val,
-                }
-            )
+    entries = [
+        {
+            "origin_zone_id": oz,
+            "origin_name": zone_names.get(oz, ""),
+            "destination_zone_id": dz,
+            "destination_name": zone_names.get(dz, ""),
+            "value": val,
+        }
+        for oz, dz, val in _filtered_matrix_cells(zone_ids, values)
+    ]
 
     entries.sort(key=lambda e: e["value"], reverse=True)
     return jsonify(
@@ -588,6 +606,22 @@ def api_matrix_get(code: str):
             "entries": entries[:limit],
         }
     )
+
+
+@app.route("/api/matrices/<code>/export")
+def api_matrix_export(code: str):
+    """Export all matching matrix cells in descending value order."""
+    meta_row = next((r for r in _load_matrix_index() if r["code"] == code), None)
+    if not meta_row:
+        return jsonify({"error": f"Unknown matrix code: {code}"}), 404
+
+    zone_ids, values = _read_wide_matrix(DATA_DIR / meta_row["wide_csv"])
+    cells = sorted(_filtered_matrix_cells(zone_ids, values), key=itemgetter(2), reverse=True)
+    output = StringIO()
+    writer = csv.writer(output, lineterminator="\n")
+    writer.writerow(["origin_zone_id", "destination_zone_id", "value"])
+    writer.writerows(cells)
+    return Response(output.getvalue(), mimetype="text/csv")
 
 
 @app.route("/api/matrices/<code>/desire_lines")

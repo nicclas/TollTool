@@ -45,17 +45,18 @@ Upload the following to e.g. `/opt/mapnet`:
     ├── zone_polygons.geojson
     ├── matrices_index.csv
     ├── matrices/                # All matrix_*_wide.csv and matrix_*_long.csv files
-    ├── bookmarks.json           # (optional, if you want to keep saved bookmarks)
-    └── _backups/                # (optional; created automatically on first edit/apply)
+    ├── bookmarks.json           # (optional legacy bookmarks, read-only)
+    └── _ue_state.json          # (optional legacy capacity factor for these CSVs)
 ```
 
 **Not needed on the production server:**
 - `.ver` binary files, PDF/XML documentation
 - `extract_ver.py`, `extract_ver24.py`, `build_timeperiod_matrices.py`, `verify_extraction.py`
 - `output2026/zone_polygons copy.geojson` (your local backup)
-- `output2026/_ue_last_result.json` (temporary UE cache)
+- `output2026/_ue_last_result.json` and `output2026/_backups/` (legacy result and backup files)
 
-*(If you want the server to start from clean original `.ver` volumes rather than a previous UE run, either click **Restore Backups** before uploading or exclude `_ue_state.json` and copy fresh CSVs from `_backups/`.)*
+For original `.ver` volumes, upload the original CSV exports together and omit `_ue_state.json`.
+The server rejects write requests with HTTP 403. UE and skim requests run in memory, and scenario edits stay in the browser session.
 
 ---
 
@@ -96,13 +97,12 @@ WantedBy=multi-user.target
 ```
 
 > **Why these Gunicorn flags matter:**
-> - `--workers 1 --threads 4` serves concurrent browser requests while preventing multi-process CSV write races.
+> - `--workers 1 --threads 4` serves concurrent browser requests.
 > - `--timeout 300` prevents Gunicorn's default 30-second timeout from killing long Frank–Wolfe User Equilibrium runs.
 
-Set write permissions on the data folder and start the service:
+Give `www-data` read access to the data files and traversal access to their directories. Keep the data files and directories owned by a separate deployment account. Start the service:
 
 ```bash
-sudo chown -R www-data:www-data /opt/mapnet/output2026
 sudo systemctl daemon-reload
 sudo systemctl enable --now mapnet
 sudo systemctl status mapnet
