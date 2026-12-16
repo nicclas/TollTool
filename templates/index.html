@@ -68,24 +68,13 @@
           <button class="menu-btn">Demand</button>
           <div class="menu-dropdown">
             <button data-action="open-ue">Compute User Equilibrium (Frank–Wolfe)…</button>
-            <div class="menu-sep"></div>
-            <button data-open-matrix="C">Matrix 1: Car Demand 2h (C)</button>
-            <button data-open-matrix="AdjD">Matrix 2: Adjusted Demand (AdjD)</button>
-            <button data-open-matrix="PotentialC">Matrix 6: Potential Car Demand</button>
+            <button data-action="open-compare">Compare Scenarios (Current vs. Base)…</button>
             <div class="menu-sep"></div>
             <button data-action="toggle-desire">Toggle OD Desire Lines (Top 60)</button>
           </div>
         </div>
         <div class="menu-group">
-          <button class="menu-btn">Matrices</button>
-          <div class="menu-dropdown">
-            <button data-open-matrix="C">1. C — Car Demand 2h</button>
-            <button data-open-matrix="AdjD">2. AdjD — Adjusted Demand</button>
-            <button data-open-matrix="PuTtimes">3. PuTtimes — Alt-Mode Generalized Cost</button>
-            <button data-open-matrix="TTC">4. TTC — Congested Car Time (tCur)</button>
-            <button data-open-matrix="TT0">5. TT0 — Free-Flow Car Time (t0)</button>
-            <button data-open-matrix="PotentialC">6. PotentialC — Potential Car Demand</button>
-          </div>
+          <button class="menu-btn" data-action="open-matrices">Matrices</button>
         </div>
         <div class="menu-group">
           <button class="menu-btn">Graphics</button>
