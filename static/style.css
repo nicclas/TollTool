@@ -381,11 +381,11 @@ html, body {
 }
 .ico-zone::after {
   content: ""; position: absolute; left: 3px; top: 3px; width: 8px; height: 8px;
-  background: #9333EA; transform: rotate(45deg); border: 1px solid #ffffff;
+  background: #1e3a8a; transform: rotate(45deg); border: 1px solid #ffffff;
 }
 .ico-poly::after {
   content: ""; position: absolute; left: 2px; top: 2px; width: 10px; height: 10px;
-  background: rgba(56, 189, 248, 0.08); border: 1.8px solid #000000; border-radius: 1px;
+  background: rgba(56, 189, 248, 0.08); border: 1.8px solid #1e3a8a; border-radius: 1px;
 }
 .ico-label::after {
   content: "Aa"; position: absolute; left: 0; top: 0; font-size: 10px; font-weight: 700; color: var(--muted);
@@ -450,8 +450,8 @@ html, body {
 .legend-symbols { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; font-size: 11px; color: var(--muted); }
 .sym-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
 .node-dot { background: #ffffff; border: 2px solid var(--ptv-navy); }
-.zone-dot { background: #9333EA; border: 1.5px solid #ffffff; box-shadow: 0 0 0 1px #9333EA; }
-.sym-poly { width: 12px; height: 9px; background: rgba(56, 189, 248, 0.08); border: 1.8px solid #000000; display: inline-block; flex-shrink: 0; }
+.zone-dot { background: #1e3a8a; border: 1.5px solid #ffffff; box-shadow: 0 0 0 1px #1e3a8a; }
+.sym-poly { width: 12px; height: 9px; background: rgba(56, 189, 248, 0.08); border: 1.8px solid #1e3a8a; display: inline-block; flex-shrink: 0; }
 .sym-dash { width: 16px; border-top: 2px dashed #64748B; display: inline-block; }
 
 /* Center Tabbed Network Editor */

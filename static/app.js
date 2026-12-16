@@ -14,15 +14,19 @@ const BASEMAPS = window.MAPNET_BASEMAPS || {
 const COLOR_STYLES = {
   vc: {
     title: "Links — V/C Ratio (Vol / Cap)",
-    expr: ["interpolate", ["linear"], ["get", "vc_ratio"],
-      0.0, "#16a34a",
-      0.4, "#22c55e",
-      0.7, "#eab308",
-      0.95, "#f97316",
-      1.2, "#dc2626"
+    expr: ["case",
+      ["<=", ["coalesce", ["get", "assigned_vol_prt"], 0], 0.01], "#64748b",
+      ["interpolate", ["linear"], ["get", "vc_ratio"],
+        0.0, "#16a34a",
+        0.4, "#22c55e",
+        0.7, "#eab308",
+        0.95, "#f97316",
+        1.2, "#dc2626"
+      ]
     ],
     legend: [
-      ["#16a34a", "0.00 – 0.40 (Free flow)"],
+      ["#64748b", "0 veh (No flow / unused)"],
+      ["#16a34a", "> 0 – 0.40 (Free flow)"],
       ["#eab308", "0.70 (Moderate)"],
       ["#f97316", "0.95 (Near capacity)"],
       ["#dc2626", "≥ 1.20 (Congested)"]
@@ -67,15 +71,18 @@ const COLOR_STYLES = {
   },
   vol: {
     title: "Links — Assigned Car Volume",
-    expr: ["interpolate", ["linear"], ["get", "assigned_vol_prt"],
-      0, "#94a3b8",
-      250, "#0284c7",
-      800, "#16a34a",
-      1600, "#f59e0b",
-      2800, "#dc2626"
+    expr: ["case",
+      ["<=", ["coalesce", ["get", "assigned_vol_prt"], 0], 0.01], "#64748b",
+      ["interpolate", ["linear"], ["get", "assigned_vol_prt"],
+        0.01, "#0284c7",
+        250, "#0284c7",
+        800, "#16a34a",
+        1600, "#f59e0b",
+        2800, "#dc2626"
+      ]
     ],
     legend: [
-      ["#94a3b8", "0 veh"],
+      ["#64748b", "0 veh (No flow / unused)"],
       ["#0284c7", "250 veh"],
       ["#16a34a", "800 veh"],
       ["#f59e0b", "1,600 veh"],
@@ -118,14 +125,18 @@ const COLOR_STYLES = {
   },
   delay: {
     title: "Links — Congestion Delay (tcur − t0)",
-    expr: ["interpolate", ["linear"], ["get", "delay_min"],
-      0.0, "#16a34a",
-      0.1, "#0284c7",
-      0.4, "#eab308",
-      1.0, "#f97316",
-      2.0, "#dc2626"
+    expr: ["case",
+      ["<=", ["coalesce", ["get", "assigned_vol_prt"], 0], 0.01], "#64748b",
+      ["interpolate", ["linear"], ["get", "delay_min"],
+        0.0, "#16a34a",
+        0.1, "#0284c7",
+        0.4, "#eab308",
+        1.0, "#f97316",
+        2.0, "#dc2626"
+      ]
     ],
     legend: [
+      ["#64748b", "0 veh (No flow / unused)"],
       ["#16a34a", "0.0 min delay"],
       ["#0284c7", "0.1 min"],
       ["#eab308", "0.4 min"],
@@ -260,15 +271,19 @@ function updateDynamicVolumeScales() {
   ];
 
   COLOR_STYLES.vol.expr = [
-    "interpolate", ["linear"], ["get", "assigned_vol_prt"],
-    0, "#94a3b8",
-    s1, "#0284c7",
-    s2, "#16a34a",
-    s3, "#f59e0b",
-    s4, "#dc2626"
+    "case",
+    ["<=", ["coalesce", ["get", "assigned_vol_prt"], 0], 0.01], "#64748b",
+    [
+      "interpolate", ["linear"], ["get", "assigned_vol_prt"],
+      0.01, "#0284c7",
+      s1, "#0284c7",
+      s2, "#16a34a",
+      s3, "#f59e0b",
+      s4, "#dc2626"
+    ]
   ];
   COLOR_STYLES.vol.legend = [
-    ["#94a3b8", "0 veh"],
+    ["#64748b", "0 veh (No flow / unused)"],
     ["#0284c7", `${s1.toLocaleString()} veh`],
     ["#16a34a", `${s2.toLocaleString()} veh`],
     ["#f59e0b", `${s3.toLocaleString()} veh`],
@@ -716,9 +731,9 @@ function addNetworkLayers() {
     type: "line",
     source: "zone-polygons",
     paint: {
-      "line-color": "#000000",
+      "line-color": "#1e3a8a",
       "line-width": 2.5,
-      "line-opacity": 0.78
+      "line-opacity": 0.82
     }
   });
 
@@ -802,7 +817,7 @@ function addNetworkLayers() {
     source: "zones",
     paint: {
       "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 3.8, 13, 6.0],
-      "circle-color": "#9333ea",
+      "circle-color": "#1e3a8a",
       "circle-stroke-color": "#ffffff",
       "circle-stroke-width": 1.6
     }

@@ -50,7 +50,8 @@ def _load_dotenv(path: Path) -> None:
 
 _load_dotenv(BASE_DIR / ".env")
 
-DATA_DIR = Path(os.environ.get("MAPNET_DATA_DIR", BASE_DIR / "output"))
+_DEFAULT_DATA_DIR = BASE_DIR / "output2026" if (BASE_DIR / "output2026").is_dir() else BASE_DIR / "output"
+DATA_DIR = Path(os.environ.get("MAPNET_DATA_DIR", _DEFAULT_DATA_DIR))
 BACKUP_DIR = DATA_DIR / "_backups"
 CARTO_API_KEY = os.environ.get("CARTO_API_KEY", "")
 
